@@ -1,0 +1,19 @@
+<Project>
+  <!-- NetWasm.UI is 0.x: a minor release may change APIs, so the range is capped as BlaizioNw's is. -->
+  <ItemGroup>
+    <PackageVersion Include="NwUi" Version="[0.20.0, 0.21.0)" />
+    <PackageVersion Include="NwUi.Browser" Version="[0.20.0, 0.21.0)" />
+    <PackageVersion Include="NwUi.Testing" Version="[0.20.0, 0.21.0)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Used only with UseBlaizioSource=false (see Directory.Build.props): the first preview with the
+         chat core goes here. -->
+    <PackageVersion Include="BlaizioNw.Ui" Version="0.1.0-preview.2" />
+    <PackageVersion Include="BlaizioNw.Browser" Version="0.1.0-preview.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.1" />
+  </ItemGroup>
+</Project>

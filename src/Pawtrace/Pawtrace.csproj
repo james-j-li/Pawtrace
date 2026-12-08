@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Pawtrace: views for agent-powered NetWasm.UI apps (the agent flow view, the run inspector), on the
+    BlaizioNw components and their theme. netstandard2.1 like BlaizioNw.Ui, so the same build runs in
+    the browser and in net10.0 tests. Its own utility classes are compiled into wwwroot/pawtrace.css
+    (from ../../styles, committed) and linked by NetWasm.UI after blaizio.css.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Pawtrace</RootNamespace>
+    <PackageId>Pawtrace</PackageId>
+    <Description>See what your AI agent is doing: an agent flow view with live state and replay, and a run inspector, for NetWasm.UI apps on BlaizioNw.</Description>
+    <PackageTags>netwasm;netwasm-ui;ai;agents;observability;blaizio</PackageTags>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseBlaizioSource)' == 'true'">
+    <ProjectReference Include="$(BlaizioSource)BlaizioNw.Ui/BlaizioNw.Ui.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseBlaizioSource)' != 'true'">
+    <PackageReference Include="BlaizioNw.Ui" />
+  </ItemGroup>
+  <ItemGroup>
+    <NwUiAsset Include="wwwroot/pawtrace.css" />
+    <InternalsVisibleTo Include="Pawtrace.Tests" />
+  </ItemGroup>
+</Project>

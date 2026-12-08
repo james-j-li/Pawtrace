@@ -1,0 +1,88 @@
+name: CI
+
+# Builds and tests every pull request and every push to main: that the committed stylesheets are
+# current, the solution (warnings are errors), the unit tests, a publish of the demo site and the
+# Playwright checks in tests/e2e against it. The site and the checks' screenshots are kept for 7 days,
+# also when a step failed. Publishing to GitHub Pages is pages.yml.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # external/blaizio-netwasm: BlaizioNw from source (see UseBlaizioSource in Directory.Build.props).
+      # Its own scheduler submodule is not needed, so not recursive.
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # pawtrace.css and site.tw.css are committed; this fails when a class changed and
+      # `pnpm build` in styles/ was not run.
+      - name: Stylesheets are current
+        working-directory: styles
+        run: |
+          npx --yes pnpm@10 install --frozen-lockfile
+          npx --yes pnpm@10 build
+          git diff --exit-code -- ../src/Pawtrace/wwwroot/pawtrace.css ../site/wwwroot/site.tw.css generated
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - run: dotnet build Pawtrace.slnx
+      - run: dotnet test tests/Pawtrace.Tests --no-build
+
+      - name: Publish the site
+        run: |
+          dotnet publish site -c Release -o artifacts/site
+          cp artifacts/site/index.html artifacts/site/404.html
+
+      # The browser checks (tests/e2e, every script but the shared serve.mjs). A FAIL line becomes an
+      # annotation on the run.
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Browser checks
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/screenshots
+          status=0
+          for t in tests/e2e/*.mjs; do
+            [ "${t##*/}" = serve.mjs ] && continue
+            echo "::group::${t##*/}"
+            node "$t" artifacts/site artifacts/screenshots 2>&1 | sed -u "s|^FAIL |::error title=${t##*/}::FAIL |" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: artifacts/screenshots
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: site
+          path: artifacts/site
+          retention-days: 7

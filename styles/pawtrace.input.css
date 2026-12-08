@@ -1,0 +1,19 @@
+/*
+  Tailwind input for Pawtrace's stylesheet (src/Pawtrace/wwwroot/pawtrace.css, committed). An app links
+  blaizio.css (from BlaizioNw.Ui) and then this sheet (NetWasm.UI links both from the packages), so it
+  holds only what blaizio.css lacks:
+    - the utility classes Pawtrace's components use that blaizio.css does not already have
+      (build.mjs leaves out every class blaizio.css carries, through generated/pawtrace-exclude.css,
+      so no plain class is re-emitted after one of the library's variants of it);
+    - Pawtrace's own rules (pawtrace.components.css): the live state's motion.
+  Colours and radii come only from the theme's variables (theme-map.css maps them).
+*/
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./generated/theme-map.css";
+@import "./pawtrace.components.css";
+@import "./generated/pawtrace-exclude.css";
+
+@source "../src/Pawtrace/**/*.cs";

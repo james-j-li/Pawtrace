@@ -4,8 +4,10 @@ See what your AI agent is doing. Pawtrace is a UI kit for agent-powered apps wri
 compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). It builds on the
 [BlaizioNw](https://github.com/james-j-li/blaizio-netwasm) components and follows their theme.
 
-> **Status: early.** The design is settled and the chat core is being added to BlaizioNw. Nothing
-> is published from this repository yet.
+> **Status: early preview.** The agent flow view (`PtAgentFlow`, live state and replay), the run
+> inspector (`PtRunInspector`) and the debugger that holds both (`PtAgentDebugger`) work, with a demo
+> site. Nothing is on NuGet yet: BlaizioNw's chat core is used from source (a submodule) until a
+> BlaizioNw preview with it is published. APIs will change.
 
 ## What it will contain
 
@@ -30,6 +32,23 @@ need the big-data chart and the grid.
 | `BlaizioNw.Ui` | blaizio-netwasm | Chat, reply parts, tool-call card, approvals, run record, view registry |
 | `Pawtrace` | this one | Built-in views, agent flow view, run inspector, AI usage page |
 | `Pawtrace.AgUi` | this one | AG-UI adapter |
+
+## Run it locally
+
+You need the .NET SDK 10.0.303 or later; `global.json` pins it and NetWasm.Sdk.
+
+```sh
+git clone --recurse-submodules https://github.com/james-j-li/pawtrace
+cd pawtrace
+dotnet build Pawtrace.slnx
+dotnet test tests/Pawtrace.Tests
+dotnet publish site -c Release -o artifacts/site
+cp artifacts/site/index.html artifacts/site/404.html
+npx serve -s artifacts/site   # any static server with a fallback to index.html; open /flow
+```
+
+The demo's scripted agent waits between steps so the live view is watchable; `/flow?fast=1` skips
+the waits. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 

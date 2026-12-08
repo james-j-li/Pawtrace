@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pawtrace/Pawtrace.csproj" />
+  </Folder>
+  <Folder Name="/site/">
+    <Project Path="site/Pawtrace.Site.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pawtrace.Tests/Pawtrace.Tests.csproj" />
+  </Folder>
+</Solution>

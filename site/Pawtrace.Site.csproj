@@ -1,0 +1,31 @@
+<Project Sdk="NetWasm.Sdk">
+  <!-- The demo site: a landing page and /flow, a scripted support agent beside the agent debugger.
+       Published to GitHub Pages by .github/workflows/pages.yml. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <NetWasmGarbageCollector>NetWasm</NetWasmGarbageCollector>
+    <NetWasmTypeNames>false</NetWasmTypeNames>
+    <RootNamespace>Site</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- Client-rendered, as BlaizioNw's site: its theme bridge reads the DOM while the app starts,
+         which the Node prerenderer does not have. pages.yml copies index.html to 404.html. -->
+    <NetWasmUIPrerender>false</NetWasmUIPrerender>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NwUi.Browser" />
+    <ProjectReference Include="../src/Pawtrace/Pawtrace.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseBlaizioSource)' == 'true'">
+    <ProjectReference Include="$(BlaizioSource)BlaizioNw.Browser/BlaizioNw.Browser.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseBlaizioSource)' != 'true'">
+    <PackageReference Include="BlaizioNw.Browser" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="wwwroot/**" Link="%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <NetWasmJavaScriptModule Include="site.interop.mjs" Module="site.interop" />
+  </ItemGroup>
+</Project>
