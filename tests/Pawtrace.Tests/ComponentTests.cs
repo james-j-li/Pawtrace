@@ -119,4 +119,53 @@ public class ComponentTests
         r.Click(r.Find("[data-slot=waterfall-row][data-step-id=m1] button"));
         Assert.Contains("Look the order up.", r.Find("[data-slot=waterfall-detail]").Text);
     }
+
+    [Fact]
+    public async Task Selecting_a_node_marks_its_steps_in_the_strip()
+    {
+        var session = new ChatSession(Agent);
+        using var r = Render(new PtAgentFlow { Blueprint = Support(), Session = session, CanvasWidth = 1100 });
+        await session.SendAsync("Where is my order?");
+        NetWasm.UI.Reactive.Scheduler.Flush();
+
+        r.Click(r.Find("[data-slot=flow-node][data-node=\"tool:query_orders\"]"));
+
+        Assert.Equal("true", r.Find("[data-slot=flow-step][data-step-id=c1]").GetAttribute("aria-pressed"));
+        Assert.Equal("false", r.Find("[data-slot=flow-step][data-step-id=m1]").GetAttribute("aria-pressed"));
+        Assert.Single(r.FindAll("[data-slot=flow-step-strip]"));
+    }
+
+    [Fact]
+    public async Task The_workspace_holds_the_chat_and_the_debugger_and_its_pill_follows_the_run()
+    {
+        var session = new ChatSession(Agent);
+        var pane = new NetWasm.UI.Reactive.Signal<string>(PtWorkspace.FlowPane);
+        using var r = Render(new PtAgentWorkspace
+        {
+            Blueprint = Support(),
+            Session = session,
+            Pane = pane,
+            Breakpoint = double.MaxValue, // always the pane switch
+            Chat = new Slot(() => new BzChat { Session = session }),
+            Debugger = new Slot(() => new PtAgentDebugger { Blueprint = Support(), Session = session, CanvasWidth = 390 }),
+        });
+        NetWasm.UI.Reactive.Scheduler.Flush();
+
+        Assert.Equal("panes", r.Find("[data-slot=agent-workspace]").GetAttribute("data-layout"));
+        Assert.Single(r.FindAll("[data-slot=workspace-chat] [data-slot=chat]"));
+        Assert.Single(r.FindAll("[data-slot=workspace-flow] [data-slot=agent-debugger]"));
+
+        Assert.Equal("true", r.Find("[data-slot=workspace-flow]").GetAttribute("data-active"));
+        Assert.Empty(r.FindAll("[data-slot=workspace-status]"));
+
+        await session.SendAsync("Where is my order?");
+        NetWasm.UI.Reactive.Scheduler.Flush();
+        Assert.StartsWith("Done in", r.Find("[data-slot=workspace-status-text]").Text);
+
+        pane.Value = PtWorkspace.ChatPane;
+        NetWasm.UI.Reactive.Scheduler.Flush();
+        r.Click(r.Find("[data-slot=workspace-status]"));
+        NetWasm.UI.Reactive.Scheduler.Flush();
+        Assert.Equal(PtWorkspace.FlowPane, pane.Value);
+    }
 }

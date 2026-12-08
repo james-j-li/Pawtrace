@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using BlaizioNw.Ui;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
@@ -37,12 +38,43 @@ public sealed partial class PtAgentFlow : Component
     /// <summary>The accessible name of the canvas.</summary>
     public string AriaLabel { get; set; } = "Agent flow";
 
+    /// <summary>
+    /// Below this viewport width (CSS pixels) a selected node's details open in a bottom sheet instead
+    /// of the pane beside or under the canvas. 1024 (lg) by default; 0 never uses the sheet.
+    /// </summary>
+    public double SheetBelow { get; set; } = 1024;
+
     internal const string RootClasses = "pt-agent-flow @container flex min-w-0 flex-col gap-4";
 
     protected override Node Build()
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentFlow needs a Blueprint.");
         var view = new FlowView(blueprint, Run, Session, CanvasWidth, OnNodeSelect);
+        var workspace = PtWorkspace.Current;
+        var sheetBelow = SheetBelow;
+
+        void Measure()
+        {
+            try
+            {
+                var width = Viewport().Width;
+                if (width > 0)
+                {
+                    view.SheetMode.Value = width < sheetBelow;
+                }
+            }
+            catch (NotSupportedException)
+            {
+                // A host that cannot measure keeps the pane.
+            }
+        }
+
+        OnMount(Measure);
+        OnWindow("resize", _ => Measure());
+
+        // A scroll by the person pauses following the active node for a while.
+        OnWindow("wheel", _ => view.LastManualScroll = DateTimeOffset.UtcNow, NetWasm.UI.Dom.ListenerFlags.Passive);
+        OnWindow("touchmove", _ => view.LastManualScroll = DateTimeOffset.UtcNow, NetWasm.UI.Dom.ListenerFlags.Passive);
 
         return Div(
             Attr("data-slot", "agent-flow"),
@@ -50,32 +82,19 @@ public sealed partial class PtAgentFlow : Component
             Splat(Attributes, RootClasses),
             Div(Class("grid min-w-0 gap-4 @5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:items-start"),
                 Div(Class("flex min-w-0 flex-col gap-3"),
-                    StatusBar(view),
+                    StatusBar(view, workspace),
                     Replay(view),
                     Canvas(view, AriaLabel),
                     Steps(view)),
-                Detail(view)));
+                Detail(view)),
+            DetailSheet(view));
     }
 
     // ---- the status line --------------------------------------------------------------------------
 
-    private static Node StatusBar(FlowView view)
+    private static Node StatusBar(FlowView view, PtWorkspace? workspace)
     {
-        string Tone()
-        {
-            var state = view.State.Value;
-            if (state.Run is null)
-            {
-                return "blueprint";
-            }
-
-            if (!state.Finished)
-            {
-                return state.CurrentStep?.Kind == ChatRunStepKind.Approval ? "waiting" : "active";
-            }
-
-            return state.Run.Error is { Length: > 0 } ? "error" : state.BlockedBy is not null ? "blocked" : "done";
-        }
+        string Tone() => view.State.Value.Tone;
 
         string Meta()
         {
@@ -110,6 +129,33 @@ public sealed partial class PtAgentFlow : Component
             return string.Join(" · ", parts);
         }
 
+        // In a workspace whose panes switch, an approval waiting in the hidden chat: the status line
+        // becomes the way back to it.
+        bool Asking() => workspace is { Switching: true } && Tone() == "waiting";
+
+        Node Plain() => Span(Class("flex min-w-0 items-center gap-2"),
+            Swap(Tone, tone => tone switch
+                {
+                    "active" => Icon(BzGlyphs.Loader2, "size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"),
+                    "waiting" => Icon(PtIcons.Hand, "size-4 shrink-0 text-primary"),
+                    "done" => Icon(BzGlyphs.CircleCheck, "size-4 shrink-0 text-muted-foreground"),
+                    "blocked" => Icon(PtIcons.ShieldX, "size-4 shrink-0 text-destructive"),
+                    "error" => Icon(BzGlyphs.AlertCircle, "size-4 shrink-0 text-destructive"),
+                    _ => Icon(PtIcons.Flow, "size-4 shrink-0 text-muted-foreground"),
+                }),
+            Span(Attr("data-slot", "flow-status-text"), Class("min-w-0 truncate"), Text(() => view.State.Value.Status)));
+
+        Node Answer() => Button(
+            Attr("type", "button"),
+            Attr("data-slot", "flow-status-answer"),
+            Class("inline-flex h-9 max-w-full min-w-0 items-center gap-2 rounded-full border border-primary/40 bg-primary/10 ps-2.5 pe-2 text-sm font-medium text-foreground outline-none " +
+                "transition-colors hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:h-10"),
+            OnClick(() => workspace?.ShowChat()),
+            Icon(PtIcons.Hand, "size-4 shrink-0 text-primary"),
+            Span(Attr("data-slot", "flow-status-text"), Class("min-w-0 truncate"), Text(() => view.State.Value.Status)),
+            Span(Class("shrink-0 font-normal text-muted-foreground"), "· answer in chat"),
+            Icon(BzGlyphs.ChevronRight, "size-4 shrink-0 text-muted-foreground"));
+
         return Div(
             Attr("data-slot", "flow-status-bar"),
             Class("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"),
@@ -119,16 +165,7 @@ public sealed partial class PtAgentFlow : Component
                 Attr("aria-live", "polite"),
                 Attr("data-tone", Tone),
                 Class("flex min-w-0 items-center gap-2 text-sm font-medium"),
-                Swap(Tone, tone => tone switch
-                {
-                    "active" => Icon(BzGlyphs.Loader2, "size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"),
-                    "waiting" => Icon(PtIcons.Hand, "size-4 shrink-0 text-primary"),
-                    "done" => Icon(BzGlyphs.CircleCheck, "size-4 shrink-0 text-muted-foreground"),
-                    "blocked" => Icon(PtIcons.ShieldX, "size-4 shrink-0 text-destructive"),
-                    "error" => Icon(BzGlyphs.AlertCircle, "size-4 shrink-0 text-destructive"),
-                    _ => Icon(PtIcons.Flow, "size-4 shrink-0 text-muted-foreground"),
-                }),
-                Span(Attr("data-slot", "flow-status-text"), Class("min-w-0 truncate"), Text(() => view.State.Value.Status))),
+                Swap(() => Asking() ? "answer" : "plain", key => key == "answer" ? Answer() : Plain())),
             Span(Attr("data-slot", "flow-status-meta"), Class("ms-auto min-w-0 truncate text-xs tabular-nums text-muted-foreground"), Text(Meta)));
     }
 
@@ -152,6 +189,7 @@ public sealed partial class PtAgentFlow : Component
                 [
                     Attr("data-slot", "flow-replay-play"),
                     Attr("aria-label", () => view.Playing.Value ? "Pause replay" : "Play replay"),
+                    Class("pointer-coarse:size-10"),
                 ],
                 ChildContent = new Slot(() => Swap(
                     () => view.Playing.Value ? "pause" : "play",
@@ -168,7 +206,7 @@ public sealed partial class PtAgentFlow : Component
                     AriaLabel = "Replay position",
                     AriaValueText = v => FlowText.Seconds(v / FlowView.SliderMax * view.DurationMs()) + " of " + FlowText.Seconds(view.DurationMs()),
                     OnValueChange = view.Scrub,
-                    Attributes = [Attr("data-slot", "flow-replay-slider")],
+                    Attributes = [Attr("data-slot", "flow-replay-slider"), Class("pt-replay-slider")],
                 }),
             Span(Attr("data-slot", "flow-replay-time"), Class("shrink-0 text-xs tabular-nums text-muted-foreground"),
                 Text(() => view.Snapshot.Value is { IsLive: true } ? "Live" : FlowText.Seconds(view.PositionMs()) + " / " + FlowText.Seconds(view.DurationMs()))),
@@ -178,7 +216,7 @@ public sealed partial class PtAgentFlow : Component
                 Value = view.Speed,
                 Small = true,
                 Label = "Replay speed",
-                Attributes = [Attr("data-slot", "flow-replay-speed")],
+                Attributes = [Attr("data-slot", "flow-replay-speed"), Class("pointer-coarse:h-11 pointer-coarse:*:h-10 pointer-coarse:*:min-w-10")],
             }),
         () => Div(Class("hidden")));
 
@@ -243,8 +281,107 @@ internal sealed class FlowView
             }
         });
 
+        // A phone's details: the sheet is open while a node is selected, and keeps showing the last one
+        // while it slides away.
+        _ = new Effect(() =>
+        {
+            var selected = Selected.Value;
+            if (selected is not null)
+            {
+                SheetNode.Value = selected;
+            }
+
+            SheetOpen.Value = SheetMode.Value && selected is not null;
+        });
+
+        // While a run is live on a top-to-bottom layout, the node the agent is in scrolls into view
+        // (smoothly where the scroller says so, see PtAgentWorkspace), unless the person just scrolled.
+        var follow = new Computed<string?>(() =>
+            Snapshot.Value is { IsLive: true } && ReplayAt.Value is null && Layout.Value is { Vertical: true } ? State.Value.ActiveNodeId : null);
+        _ = new Effect(() =>
+        {
+            if (follow.Value is { } id)
+            {
+                Follow(id, live: true, vertical: true);
+            }
+        });
+
         // The clock while the run is live, and the replay while it plays.
         SetInterval(OnTick, Tick);
+    }
+
+    /// <summary>The node cards by id, and the step chips by step id, as rendered.</summary>
+    public Dictionary<string, Element> NodeElements { get; } = new();
+
+    public Dictionary<string, Element> ChipElements { get; } = new();
+
+    /// <summary>The step strip (a horizontal scroller on a phone).</summary>
+    public Element? Strip { get; set; }
+
+    /// <summary>When the person last scrolled by hand (wheel or touch).</summary>
+    public DateTimeOffset? LastManualScroll { get; set; }
+
+    /// <summary>The details open in a bottom sheet (a narrow viewport).</summary>
+    public Signal<bool> SheetMode { get; } = new(false);
+
+    public Signal<bool> SheetOpen { get; } = new(false);
+
+    /// <summary>The node the sheet shows: the selected one, or the last one while the sheet closes.</summary>
+    public Signal<string?> SheetNode { get; } = new(null);
+
+    /// <summary>Scrolls the active node into view if the rules say so (see <see cref="FlowFollow.ShouldScroll"/>).</summary>
+    public void Follow(string id, bool live, bool vertical)
+    {
+        if (FlowFollow.ShouldScroll(live, vertical, id, DateTimeOffset.UtcNow, LastManualScroll) &&
+            NodeElements.TryGetValue(id, out var element))
+        {
+            element.ScrollIntoView("nearest");
+        }
+    }
+
+    /// <summary>Follows again when the canvas comes back into view (a pane switched to it).</summary>
+    public void Shown()
+    {
+        if (ReplayAt.Peek() is null && State.Value is { Finished: false, ActiveNodeId: { } id })
+        {
+            Follow(id, Snapshot.Value is { IsLive: true }, Layout.Value is { Vertical: true });
+        }
+    }
+
+    /// <summary>The selected step's chip, or the selected node's first, is in the strip's view (call from an event).</summary>
+    public void RevealChip()
+    {
+        var state = State.Value;
+        var step = SelectedStep.Peek();
+        if (step is null && Selected.Peek() is { } node)
+        {
+            step = state.VisibleSteps.FirstOrDefault(s => state.NodeOf(s.Id) == node || (state.NodeOf(s.Id)?.StartsWith(node + "/", StringComparison.Ordinal) ?? false))?.Id;
+        }
+
+        if (Strip is null || step is null || !ChipElements.TryGetValue(step, out var chip))
+        {
+            return;
+        }
+
+        try
+        {
+            var view = Strip.GetRect();
+            var item = chip.GetRect();
+            if (view.Width <= 0 || item.Width <= 0)
+            {
+                return;
+            }
+
+            var delta = FlowFollow.RevealDelta(view.Left, view.Right, item.Left, item.Right);
+            if (delta != 0)
+            {
+                Strip.Call("scrollBy", delta.ToString(CultureInfo.InvariantCulture), "0");
+            }
+        }
+        catch (NotSupportedException)
+        {
+            // A host that cannot measure: nothing to scroll.
+        }
     }
 
     public AgentBlueprint Blueprint { get; }
@@ -286,6 +423,10 @@ internal sealed class FlowView
         Selected.Value = node;
         SelectedStep.Value = step;
         _onSelect?.Invoke(node);
+        if (node is not null)
+        {
+            RevealChip();
+        }
     }
 
     public void TogglePlay()

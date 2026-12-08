@@ -10,9 +10,6 @@ internal static partial class SiteJs
     [JSImport("setTitle", Module)]
     public static partial void SetTitle(string title);
 
-    [JSImport("scrollTo", Module)]
-    public static partial Task ScrollTo(string id);
-
     [JSImport("query", Module)]
     public static partial string Query(string name);
 }

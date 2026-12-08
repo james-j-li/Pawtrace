@@ -29,6 +29,66 @@
       animation: none;
     }
   }
+
+  /* The step strip on a phone (below sm): one row that scrolls inside itself; its end fades out as a
+     hint that there is more. The mask is a shape (opaque to transparent), not a colour. */
+  @media (width < 40rem) {
+    .pt-step-strip {
+      scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    }
+    .pt-step-strip::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  /* The details' bottom sheet, closing: NetWasm.UI keeps a closing surface until every animation in
+     it has finished, and the code blocks' scroll-driven fades never do, so the sheet would stay. */
+  .pt-detail-sheet[data-state="closed"] * {
+    animation: none !important;
+  }
+
+  /* The replay slider while there is nothing to replay (a run is live): a muted track and thumb. */
+  .pt-replay-slider[data-disabled] .bz-slider-range {
+    background-color: var(--muted-foreground);
+    opacity: 0.35;
+  }
+  .pt-replay-slider[data-disabled] .bz-slider-thumb,
+  .pt-replay-slider[data-disabled] .bz-slider-thumb::before {
+    border-color: var(--border);
+    background-color: var(--muted);
+    box-shadow: none;
+  }
+
+  /* On a touch screen the thumb is a 40px target; the dot people see stays small (its ::before). */
+  @media (pointer: coarse) {
+    .pt-replay-slider {
+      --bz-slider-thumb-size: 2.5rem;
+      min-height: 2.5rem;
+    }
+    .pt-replay-slider .bz-slider-thumb,
+    .pt-replay-slider .bz-slider-thumb:is(:hover, :focus-visible),
+    .pt-replay-slider[data-disabled] .bz-slider-thumb {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-color: transparent;
+      background-color: transparent;
+      box-shadow: none;
+    }
+    .pt-replay-slider .bz-slider-thumb::before {
+      content: "";
+      position: absolute;
+      inset: 0.625rem;
+      border: 1px solid var(--primary);
+      border-radius: 9999px;
+      background-color: var(--background);
+      box-shadow: 0 1px 3px 0 color-mix(in oklab, var(--foreground) 15%, transparent);
+    }
+    .pt-replay-slider .bz-slider-thumb:focus-visible::before {
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
 }
 
 @keyframes pt-pulse {

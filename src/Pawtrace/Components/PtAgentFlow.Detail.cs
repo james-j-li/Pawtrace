@@ -15,7 +15,14 @@ public sealed partial class PtAgentFlow
 
     internal const string ChipClasses =
         "inline-flex h-7 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs outline-none " +
-        "transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50";
+        "transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:snap-start pointer-coarse:h-10 pointer-coarse:px-2.5";
+
+    // Below sm the strip is one row that scrolls sideways inside itself (snapping to the chips, the
+    // end fading out, see .pt-step-strip); wider, the chips wrap.
+    internal const string StripClasses =
+        "pt-step-strip flex min-w-0 flex-wrap items-center gap-1.5 " +
+        "max-sm:flex-nowrap max-sm:snap-x max-sm:snap-proximity max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:scroll-smooth max-sm:scroll-ps-1 " +
+        "max-sm:py-1 max-sm:ps-1 max-sm:pe-10 max-sm:-mx-1 max-sm:motion-reduce:scroll-auto";
 
     private static string ChipState(ChatRunStepStatus status, bool selected) =>
         (status switch
@@ -74,14 +81,21 @@ public sealed partial class PtAgentFlow
                 Div(Class("flex items-baseline justify-between gap-2"),
                     H3(Class("text-xs font-medium tracking-wide text-muted-foreground uppercase"), "Steps"),
                     Span(Class("text-xs text-muted-foreground"), Text(() => view.State.Value.VisibleSteps.Count == 0 ? "None yet" : "In the order they started"))),
-                Ul(Attr("aria-label", "Steps of the run"), Class("flex min-w-0 flex-wrap items-center gap-1.5"),
+                Strip(view,
                     Each(Groups, g => g.Key, g => g.Children.Count == 0
-                        ? Li(Class("max-w-full min-w-0"), Chip(view, g.Top))
-                        : Li(Attr("data-slot", "flow-step-group"), Class("flex max-w-full min-w-0 flex-wrap items-center gap-1 rounded-lg border border-dashed border-border p-1"),
+                        ? Li(Class("max-w-full min-w-0 max-sm:shrink-0"), Chip(view, g.Top))
+                        : Li(Attr("data-slot", "flow-step-group"), Class("flex max-w-full min-w-0 flex-wrap items-center gap-1 rounded-lg border border-dashed border-border p-1 max-sm:shrink-0 max-sm:flex-nowrap max-sm:snap-start"),
                             Chip(view, g.Top),
                             Icon(BzGlyphs.ChevronRight, "size-3 shrink-0 text-muted-foreground"),
                             Spread(g.Children.Select(c => (Content)Chip(view, c)).ToArray()))))),
             () => Div(Class("hidden")));
+    }
+
+    private static Node Strip(FlowView view, Content items)
+    {
+        var strip = Ul(Attr("data-slot", "flow-step-strip"), Attr("aria-label", "Steps of the run"), Class(StripClasses), items);
+        view.Strip = strip;
+        return strip;
     }
 
     private static Node Chip(FlowView view, string stepId)
@@ -91,16 +105,21 @@ public sealed partial class PtAgentFlow
         var first = Step()!;
         var mono = first.Kind == ChatRunStepKind.Tool;
 
-        return Button(
+        // Marked when it is the selected step, or a step of the selected node while no step is.
+        bool Selected() => view.SelectedStep.Value is { } step
+            ? step == stepId
+            : view.Selected.Value is { } node && view.State.Value.NodeOf(stepId) is { } own && (own == node || own.StartsWith(node + "/", StringComparison.Ordinal));
+
+        var chip = Button(
             Attr("type", "button"),
             Attr("data-slot", "flow-step"),
             Attr("data-step-id", stepId),
             Attr("data-kind", first.Kind.ToString().ToLowerInvariant()),
             Attr("data-status", () => PtFormat.StatusName(Status())),
-            Attr("aria-pressed", () => view.SelectedStep.Value == stepId ? "true" : "false"),
+            Attr("aria-pressed", () => Selected() ? "true" : "false"),
             Attr("aria-label", () => PtFormat.KindName(first.Kind) + " " + first.Name + ", " + PtFormat.StatusName(Status()) +
                 (Step() is { } s && s.EndedBy(view.State.Value.At) ? ", " + FlowText.Duration(s.DurationAt(view.State.Value.At)) : "")),
-            Class(() => ChipClasses + " " + ChipState(Status(), view.SelectedStep.Value == stepId)),
+            Class(() => ChipClasses + " " + ChipState(Status(), Selected())),
             OnClick(() => view.Select(view.State.Value.NodeOf(stepId) ?? FlowIds.Other, stepId)),
             Icon(PtFormat.KindIcon(first.Kind), "size-3.5 shrink-0 text-muted-foreground"),
             Span(Class(mono ? "min-w-0 max-w-56 truncate font-mono text-[11px]" : "min-w-0 max-w-56 truncate"), Attr("title", first.Name), first.Name),
@@ -111,15 +130,57 @@ public sealed partial class PtAgentFlow
                 "failed" => Icon(BzGlyphs.AlertCircle, "size-3 shrink-0 text-destructive"),
                 _ => Icon(BzGlyphs.Check, "size-3 shrink-0 text-muted-foreground"),
             }));
+        view.ChipElements[stepId] = chip;
+        return chip;
     }
 
     // ---- the detail pane --------------------------------------------------------------------------
 
+    // Beside the canvas (under it on a narrow element); while details open in the sheet, it keeps the summary.
     private static Node Detail(FlowView view) => Div(
         Attr("data-slot", "flow-detail"),
-        Attr("data-node", () => view.Selected.Value),
+        Attr("data-node", () => view.SheetMode.Value ? null : view.Selected.Value),
         Class("flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 text-sm text-card-foreground"),
-        Swap(() => view.Selected.Value ?? "", id => id.Length == 0 ? Summary(view) : NodeDetail(view, id)));
+        Swap(() => view.SheetMode.Value ? "" : view.Selected.Value ?? "", id => id.Length == 0 ? Summary(view) : NodeDetail(view, id)));
+
+    // On a narrow viewport: the selected node's details in a bottom sheet, dismissed by its close
+    // button, the overlay, Escape or a swipe down.
+    private static Node DetailSheet(FlowView view) => new BzDrawer
+    {
+        Open = view.SheetOpen,
+        OnOpenChange = open =>
+        {
+            if (!open && view.Selected.Peek() is not null)
+            {
+                view.Select(null);
+            }
+        },
+        ChildContent = new Slot(() => new BzDrawerContent
+        {
+            Side = PanelSide.Bottom,
+            ShowCloseButton = false,
+            Attributes = [Attr("data-slot", "flow-detail-sheet"), Class("pt-detail-sheet max-h-[85dvh]! gap-0 text-card-foreground sm:mx-auto sm:max-w-2xl")],
+            ChildContent = new Slot(() => new Content[]
+            {
+                new BzDrawerTitle
+                {
+                    Attributes = [Class("sr-only")],
+                    ChildContent = new Slot(() => Text(() => view.SheetNode.Value is { } id ? "Details: " + TitleOf(view.Blueprint, id) : "Details")),
+                },
+                Div(
+                    Attr("data-slot", "flow-detail"),
+                    Attr("data-node", () => view.SheetNode.Value),
+                    Class("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm"),
+                    Swap(() => view.SheetNode.Value ?? "", id => id.Length == 0 ? Span(Class("hidden")) : NodeDetail(view, id))),
+            }),
+        }),
+    }.Render();
+
+    private static string TitleOf(AgentBlueprint blueprint, string id)
+    {
+        var kind = KindOf(id);
+        return kind == FlowNodeKind.SubAgentTool ? id.Substring(id.IndexOf("/tool:", StringComparison.Ordinal) + 6) : NodeInfo.Of(blueprint, id, kind).Title;
+    }
 
     internal static FlowNodeKind KindOf(string id) =>
         id == FlowIds.Input ? FlowNodeKind.Input
@@ -199,7 +260,7 @@ public sealed partial class PtAgentFlow
                 }.Render());
 
         return Div(Attr("data-slot", "flow-node-detail"), Class("flex min-w-0 flex-col gap-4"),
-            Div(Class("flex min-w-0 items-start gap-3"),
+            Div(Class("flex min-w-0 items-center gap-3"),
                 Span(Class("flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"), Icon(info.Icon, "size-4.5")),
                 Div(Class("flex min-w-0 flex-1 flex-col gap-0.5"),
                     H2(Attr("data-slot", "flow-detail-title"), Class(info.Mono ? "truncate font-mono text-sm font-semibold" : "truncate text-base font-semibold"), info.Title),
@@ -210,7 +271,7 @@ public sealed partial class PtAgentFlow
                     Variant = ButtonVariant.Ghost,
                     Size = ButtonSize.IconXs,
                     OnClick = () => view.Select(null),
-                    Attributes = [Attr("data-slot", "flow-detail-close"), Attr("aria-label", "Close details"), Class("-me-1 shrink-0")],
+                    Attributes = [Attr("data-slot", "flow-detail-close"), Attr("aria-label", "Close details"), Class("-me-1 shrink-0 pointer-coarse:size-10")],
                     ChildContent = new Slot(() => Icon(BzGlyphs.X, "size-3.5")),
                 }),
             Div(Attr("data-slot", "flow-detail-built"), Class("flex min-w-0 flex-col gap-2"),
