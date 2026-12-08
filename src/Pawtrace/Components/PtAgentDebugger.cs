@@ -25,6 +25,9 @@ public sealed class PtAgentDebugger : Component
     /// <summary>Called with the node selected in the flow, or null.</summary>
     public Action<string?>? OnNodeSelect { get; set; }
 
+    /// <summary>A fixed width for the flow's canvas, in pixels; 0 (the default) follows the element.</summary>
+    public double CanvasWidth { get; set; }
+
     /// <summary>The open tab ("flow" or "waterfall"); optional.</summary>
     public Signal<string?>? Tab { get; set; }
 
@@ -33,7 +36,7 @@ public sealed class PtAgentDebugger : Component
     protected override Node Build()
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentDebugger needs a Blueprint.");
-        var (run, session, onSelect) = (Run, Session, OnNodeSelect);
+        var (run, session, onSelect, width) = (Run, Session, OnNodeSelect, CanvasWidth);
         var tab = Tab ?? new Signal<string?>("flow");
 
         return Div(
@@ -68,7 +71,7 @@ public sealed class PtAgentDebugger : Component
                     {
                         Value = "flow",
                         Attributes = [Class("pt-3")],
-                        ChildContent = new Slot(() => new PtAgentFlow { Blueprint = blueprint, Run = run, Session = session, OnNodeSelect = onSelect }),
+                        ChildContent = new Slot(() => new PtAgentFlow { Blueprint = blueprint, Run = run, Session = session, OnNodeSelect = onSelect, CanvasWidth = width }),
                     },
                     new BzTabsContent
                     {

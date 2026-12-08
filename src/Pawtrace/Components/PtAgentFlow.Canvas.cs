@@ -249,7 +249,7 @@ public sealed partial class PtAgentFlow
             }
 
             var node = Node();
-            var text = Plural(node.CallCount, "model call");
+            var text = Plural(node.CallCount, "call");
             if (node.InputTokens + node.OutputTokens > 0)
             {
                 text += " · " + FlowText.Count(node.InputTokens) + " in · " + FlowText.Count(node.OutputTokens) + " out";

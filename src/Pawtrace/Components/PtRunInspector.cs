@@ -88,7 +88,7 @@ public sealed class PtRunInspector : Component
                 Spread(new[] { 0d, 0.25, 0.5, 0.75, 1 }.Select(f => (Content)Span(
                     Class(f == 0 ? "absolute top-0 left-0 tabular-nums" : f == 1 ? "absolute top-0 right-0 tabular-nums" : "absolute top-0 -translate-x-1/2 tabular-nums max-[480px]:hidden"),
                     Style(f is > 0 and < 1 ? "left:" + (f * 100).ToString("0", CultureInfo.InvariantCulture) + "%" : ""),
-                    Text(() => FlowText.Seconds(Total() * f)))).ToArray())),
+                    Text(() => FlowText.Duration(TimeSpan.FromMilliseconds(Total() * f))))).ToArray())),
             Span(Class("text-end"), "Time"));
 
         Node Row(string id, int depth)

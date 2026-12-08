@@ -103,7 +103,7 @@ public sealed partial class PtAgentFlow
             Class(() => ChipClasses + " " + ChipState(Status(), view.SelectedStep.Value == stepId)),
             OnClick(() => view.Select(view.State.Value.NodeOf(stepId) ?? FlowIds.Other, stepId)),
             Icon(PtFormat.KindIcon(first.Kind), "size-3.5 shrink-0 text-muted-foreground"),
-            Span(Class(mono ? "min-w-0 truncate font-mono text-[11px]" : "min-w-0 truncate"), first.Name),
+            Span(Class(mono ? "min-w-0 max-w-56 truncate font-mono text-[11px]" : "min-w-0 max-w-56 truncate"), Attr("title", first.Name), first.Name),
             Span(Class("shrink-0 tabular-nums text-muted-foreground"), Text(() => Step() is { } s ? FlowText.Duration(s.DurationAt(view.State.Value.At)) : "")),
             Swap(() => PtFormat.StatusName(Status()), status => status switch
             {
@@ -346,7 +346,7 @@ public sealed partial class PtAgentFlow
         {
             FlowCallRole.Approval => "Approval: " + first.Name,
             FlowCallRole.Child => PtFormat.KindName(first.Kind) + ": " + first.Name,
-            _ => PtFormat.KindName(first.Kind),
+            _ => first.Kind == ChatRunStepKind.Custom && view.State.Value.NodeOf(stepId) is { } n && n.StartsWith("guard:", StringComparison.Ordinal) ? "Check" : PtFormat.KindName(first.Kind),
         };
 
         string Facts()

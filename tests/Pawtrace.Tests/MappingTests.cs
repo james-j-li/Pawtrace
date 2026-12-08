@@ -94,6 +94,7 @@ public class MappingTests
         Assert.Equal("blocked: Hidden instructions found", state.Node(FlowIds.Guardrail("Prompt-injection check")).LastResult);
         Assert.Equal("Blocked by Prompt-injection check in 700 ms", state.Status);
         Assert.Equal(FlowState.Idle, state.Node(FlowIds.Tool("query_orders")).State);
+        Assert.Equal(FlowState.Idle, state.Node(FlowIds.Agent).State);
     }
 
     [Fact]

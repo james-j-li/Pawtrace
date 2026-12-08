@@ -375,7 +375,10 @@ public sealed class AgentFlowState
         if (!byNode.ContainsKey(FlowIds.Agent))
         {
             var busy = !ended && run.StartedAt <= at && !run.Steps.Any(s => s.RunningAt(at)) && replyState != FlowState.Active;
-            nodes[FlowIds.Agent] = new FlowNodeState(busy ? FlowState.Active : ended ? FlowState.Done : FlowState.Idle, 0, TimeSpan.Zero, null, Array.Empty<FlowCall>(), 0, 0);
+            // Without model steps of its own, the agent counts as reached unless an input check stopped the run.
+            var blocked = nodes.Any(n => n.Key.StartsWith("guard:", StringComparison.Ordinal) && n.Value.State == FlowState.Error
+                && blueprint.FindGuardrail(n.Key.Substring(6))?.Stage != GuardrailStage.Output);
+            nodes[FlowIds.Agent] = new FlowNodeState(busy && !blocked ? FlowState.Active : ended && !blocked ? FlowState.Done : FlowState.Idle, 0, TimeSpan.Zero, null, Array.Empty<FlowCall>(), 0, 0);
         }
 
         return new AgentFlowState(blueprint, run, at, map, nodes);
