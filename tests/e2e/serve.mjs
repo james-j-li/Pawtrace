@@ -18,7 +18,7 @@ export function serve(root) {
       if (!extname(path)) {
         try {
           const page = await readFile(join(root, '404.html')).catch(() => readFile(join(root, 'index.html')));
-          res.writeHead(404, { 'content-type': 'text/html' }).end(page);
+          res.writeHead(200, { 'content-type': 'text/html' }).end(page);
           return;
         } catch { /* fall through */ }
       }

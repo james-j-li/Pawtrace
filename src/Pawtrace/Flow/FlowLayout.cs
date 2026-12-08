@@ -42,7 +42,29 @@ public sealed record FlowLayoutGroup(string Id, string Label, FlowBox Box);
 /// A link between two nodes. <see cref="To"/> is the node it leads into: the edge into the node the
 /// agent is in is the one drawn active. <see cref="Points"/> trace the path (curves sampled) for checks.
 /// </summary>
-public sealed record FlowLayoutEdge(string From, string To, string Path, IReadOnlyList<(double X, double Y)> Points);
+public sealed record FlowLayoutEdge(string From, string To, string Path, IReadOnlyList<(double X, double Y)> Points)
+{
+    /// <summary>A small open chevron at the end of the edge, pointing along its last stretch.</summary>
+    public string ArrowPath
+    {
+        get
+        {
+            var tip = Points[Points.Count - 1];
+            var back = Points[Points.Count - 2];
+            var (dx, dy) = (tip.X - back.X, tip.Y - back.Y);
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            if (length < 0.001)
+            {
+                return "";
+            }
+
+            (dx, dy) = (dx / length, dy / length);
+            const double along = 5.5, across = 4;
+            string P(double x, double y) => Math.Round(x, 1).ToString("0.#", CultureInfo.InvariantCulture) + " " + Math.Round(y, 1).ToString("0.#", CultureInfo.InvariantCulture);
+            return "M" + P(tip.X - dx * along - dy * across, tip.Y - dy * along + dx * across) + "L" + P(tip.X, tip.Y) + "L" + P(tip.X - dx * along + dy * across, tip.Y - dy * along - dx * across);
+        }
+    }
+}
 
 /// <summary>The canvas: its size, the nodes, the guardrail frames and the edges.</summary>
 public sealed class FlowLayout
@@ -50,12 +72,12 @@ public sealed class FlowLayout
     // Sizes, in CSS pixels. The node cards are drawn with fixed heights and clamped text to match.
     internal const double Pad = 16;
     internal const double TerminalWidth = 84, TerminalHeight = 44;
-    internal const double GuardHeight = 60, GuardGap = 12, GroupLabel = 26, GroupPad = 8;
+    internal const double GuardHeight = 64, GuardGap = 12, GroupLabel = 26, GroupPad = 8;
     internal const double AgentHeight = 176;
     internal const double ToolHeight = 84, SubAgentHead = 64, SubAgentRow = 26;
     internal const double CardGap = 16, BusGap = 28;
-    private const double MinGroup = 150, MaxGroup = 200, MinAgent = 224, MaxAgent = 300, MinGap = 32, MaxGap = 64, MinTerminal = 76, MaxTerminal = 96;
-    private const double MinCard = 164, MaxCard = 220, PhoneCard = 140, Gutter = 16;
+    private const double MinGroup = 140, MaxGroup = 196, MinAgent = 200, MaxAgent = 300, MinGap = 24, MaxGap = 56, MinTerminal = 92, MaxTerminal = 104;
+    private const double MinCard = 150, MaxCard = 220, PhoneCard = 140, Gutter = 16;
 
     private FlowLayout(double width, double height, bool vertical, IReadOnlyList<FlowLayoutNode> nodes, IReadOnlyList<FlowLayoutGroup> groups, IReadOnlyList<FlowLayoutEdge> edges)
     {
@@ -165,7 +187,7 @@ public sealed class FlowLayout
         var groups = (inputs.Count > 0 ? 1 : 0) + (outputs.Count > 0 ? 1 : 0);
         var gaps = 2 + groups;
 
-        // Share the room past the minimum: gaps first, then the agent, the frames and the ends.
+        // Share the room past the minimum: the frames first (their names are longest), the ends, the agent, then the gaps.
         var spare = width - MinHorizontalWidth(blueprint);
         double Take(double max, int count)
         {
@@ -174,10 +196,10 @@ public sealed class FlowLayout
             return count == 0 ? 0 : take / count;
         }
 
-        var gap = MinGap + Take(MaxGap - MinGap, gaps);
-        var agentWidth = MinAgent + Take(MaxAgent - MinAgent, 1);
         var groupWidth = MinGroup + Take(MaxGroup - MinGroup, groups);
         var terminal = MinTerminal + Take(MaxTerminal - MinTerminal, 2);
+        var agentWidth = MinAgent + Take(MaxAgent - MinAgent, 1);
+        var gap = MinGap + Take(MaxGap - MinGap, gaps);
         var spineWidth = 2 * terminal + groups * groupWidth + agentWidth + gaps * gap;
         var x = Math.Floor((width - spineWidth) / 2);
 

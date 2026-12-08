@@ -8,3 +8,8 @@ export function setTitle(title) {
 export function query(name) {
   return new URLSearchParams(location.search).get(name) ?? '';
 }
+
+// Scrolls the element with this id into view (the debugger, from a run summary on a phone).
+export async function scrollTo(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
