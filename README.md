@@ -6,8 +6,7 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 
 > **Status: early preview.** The agent flow view (`PtAgentFlow`, live state and replay), the run
 > inspector (`PtRunInspector`) and the debugger that holds both (`PtAgentDebugger`) work, with a demo
-> site. Nothing is on NuGet yet: BlaizioNw's chat core is used from source (a submodule) until a
-> BlaizioNw preview with it is published. APIs will change.
+> site. Pawtrace itself is not on NuGet yet. It builds on the BlaizioNw 0.1.0 packages. APIs will change.
 
 ## What it will contain
 

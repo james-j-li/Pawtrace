@@ -6,7 +6,8 @@ issue first; for a new component or a public API change, open an issue so the de
 ## Set up
 
 You need the .NET SDK 10.0.303 or later (pinned with NetWasm.Sdk in `global.json`), and Node 22 with
-Playwright for the browser checks. BlaizioNw comes from source, as a submodule:
+Playwright for the browser checks. BlaizioNw comes from NuGet; its source is also a submodule, which
+the styles build reads:
 
 ```sh
 git clone --recurse-submodules https://github.com/james-j-li/pawtrace
@@ -14,8 +15,9 @@ cd pawtrace
 # in an existing clone: git submodule update --init external/blaizio-netwasm
 ```
 
-`UseBlaizioSource` (in `Directory.Build.props`, default `true`) picks the submodule. It switches to
-NuGet packages once a BlaizioNw preview with the chat core is published.
+`UseBlaizioSource` (in `Directory.Build.props`, default `false`) builds against the submodule's source
+instead of the packages: pass `-p:UseBlaizioSource=true` for work that needs an unreleased BlaizioNw
+change.
 
 ## Run what CI runs
 

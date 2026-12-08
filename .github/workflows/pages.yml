@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # external/blaizio-netwasm: BlaizioNw from source
+          submodules: true # external/blaizio-netwasm: kept in step with the packages
 
       # NetWasm needs SDK 10.0.303 or newer, pinned in global.json with the NetWasm.Sdk version.
       - uses: actions/setup-dotnet@v6
