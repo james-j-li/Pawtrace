@@ -6,10 +6,9 @@
     <PackageVersion Include="NwUi.Testing" Version="[0.20.0, 0.21.0)" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Used only with UseBlaizioSource=false (see Directory.Build.props): the first preview with the
-         chat core goes here. -->
-    <PackageVersion Include="BlaizioNw.Ui" Version="0.1.0-preview.2" />
-    <PackageVersion Include="BlaizioNw.Browser" Version="0.1.0-preview.2" />
+    <!-- BlaizioNw from NuGet (the default; see UseBlaizioSource in Directory.Build.props). -->
+    <PackageVersion Include="BlaizioNw.Ui" Version="0.1.0" />
+    <PackageVersion Include="BlaizioNw.Browser" Version="0.1.0" />
   </ItemGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

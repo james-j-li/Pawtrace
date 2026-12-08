@@ -22,7 +22,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # external/blaizio-netwasm: BlaizioNw from source (see UseBlaizioSource in Directory.Build.props).
+      # external/blaizio-netwasm: read by the styles build, and by -p:UseBlaizioSource=true builds.
       # Its own scheduler submodule is not needed, so not recursive.
       - uses: actions/checkout@v7
         with:

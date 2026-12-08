@@ -12,15 +12,14 @@
   </PropertyGroup>
 
   <!--
-    Where BlaizioNw comes from. The chat run model Pawtrace reads (ChatRun, ChatRunStep, approvals,
-    views) is not in the BlaizioNw preview on NuGet yet (0.1.0-preview.1), so by default the projects
-    reference BlaizioNw's source in the external/blaizio-netwasm submodule. Once a BlaizioNw preview
-    with the chat core is on NuGet, set the default to false (and the version in
-    Directory.Packages.props): the same projects then use PackageReferences. Override per build with
-    -p:UseBlaizioSource=false.
+    Where BlaizioNw comes from. By default the projects use the BlaizioNw packages from NuGet
+    (versions in Directory.Packages.props). To build against BlaizioNw's source instead, for work that
+    needs an unreleased change, pass -p:UseBlaizioSource=true: the projects then reference the
+    external/blaizio-netwasm submodule. The styles build always reads the submodule (BlaizioNw's
+    Tailwind input), so keep it pinned to the release the packages come from.
   -->
   <PropertyGroup>
-    <UseBlaizioSource Condition="'$(UseBlaizioSource)' == ''">true</UseBlaizioSource>
+    <UseBlaizioSource Condition="'$(UseBlaizioSource)' == ''">false</UseBlaizioSource>
     <BlaizioSource>$(MSBuildThisFileDirectory)external/blaizio-netwasm/src/</BlaizioSource>
   </PropertyGroup>
 </Project>
