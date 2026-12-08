@@ -32,6 +32,14 @@ need the big-data chart and the grid.
 | `Pawtrace` | this one | Built-in views, agent flow view, run inspector, AI usage page |
 | `Pawtrace.AgUi` | this one | AG-UI adapter |
 
+## With your agent
+
+Your agent runs on your server; Pawtrace runs in the browser and only receives a stream of events.
+[Using Pawtrace with Microsoft Agent Framework](docs/agent-framework.md) shows an agent on Azure AI
+Foundry served over AG-UI, the browser code that turns the stream into the chat and the flow, and how
+Agent Framework's tools, approvals and steps map onto Pawtrace. The demo site's
+`/how-it-works` page gives the short version.
+
 ## Run it locally
 
 You need the .NET SDK 10.0.303 or later; `global.json` pins it and NetWasm.Sdk.

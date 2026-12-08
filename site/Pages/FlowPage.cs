@@ -95,7 +95,9 @@ public static class FlowPage
                     H1(Class("text-base font-semibold"), "Agent debugger"),
                     Span(Class("truncate text-xs text-muted-foreground"), Text(() => picked.Value is not null ? "Showing a picked reply" : "Following the latest reply"))),
                 P(Attr("data-slot", "demo-note"), Class("text-xs text-pretty text-muted-foreground"),
-                    "This demo is scripted and runs entirely in your browser, with no model behind it.")),
+                    "This demo is scripted and runs entirely in your browser, with no model behind it. ",
+                    Link("/how-it-works", Attr("id", "demo-how-it-works"), Class("font-medium text-foreground underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"),
+                        "How it connects to your agent"))),
             new PtAgentDebugger
             {
                 Blueprint = SupportAgent.Blueprint,

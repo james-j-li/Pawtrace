@@ -29,6 +29,13 @@ public static class LandingPage
                         {
                             Size = ButtonSize.Lg,
                             Variant = ButtonVariant.Outline,
+                            RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => Link("/how-it-works", Spread(p.Attributes), Attr("id", "open-how-it-works"),
+                                "How it connects to your agent")),
+                        },
+                        new BzButton
+                        {
+                            Size = ButtonSize.Lg,
+                            Variant = ButtonVariant.Ghost,
                             RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => A(Href(Links.Repository), Attr("target", "_blank"), Attr("rel", "noopener"), Spread(p.Attributes),
                                 new BzIcon { Icon = SiteIcons.Github, Attributes = [Class("size-4")] }, "GitHub")),
                         }))),

@@ -19,7 +19,8 @@ public sealed class SiteHeader : Component
             Div(Class("mx-auto flex h-full max-w-screen-2xl items-center gap-2 px-3 sm:gap-3 sm:px-6"),
                 Logo(),
                 Nav(Class("ms-0.5 flex min-w-0 items-center gap-0.5 text-sm whitespace-nowrap sm:ms-4 sm:gap-1"), Attr("aria-label", "Main"),
-                    NavItem("/flow", "Demo", "Demo")),
+                    NavItem("/flow", "Demo", "Demo"),
+                    NavItem("/how-it-works", "How it works", "Guide")),
                 Div(Class("ms-auto flex items-center gap-1.5 sm:gap-2"),
                     new BzPresetSwitcher
                     {
