@@ -28,4 +28,10 @@ public static class PtIcons
     public static Icon Timeline { get; set; } = new("""<path d="M4 6h10" /><path d="M8 12h12" /><path d="M6 18h8" />""", IconKind.Outline);
 
     public static Icon Flow { get; set; } = new("""<path d="M3 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -2" /><path d="M15 17a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -2" /><path d="M9 6h4a2 2 0 0 1 2 2v7" />""", IconKind.Outline);
+
+    /// <summary>A stopped step or run: a square in a circle.</summary>
+    public static Icon StopCircle { get; set; } = new("""<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M9.5 9.5h5v5h-5z" />""", IconKind.Outline);
+
+    /// <summary>A rejected approval: the tool did not run.</summary>
+    public static Icon Ban { get; set; } = new("""<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M5.7 5.7l12.6 12.6" />""", IconKind.Outline);
 }

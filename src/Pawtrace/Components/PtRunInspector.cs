@@ -38,8 +38,10 @@ public sealed class PtRunInspector : Component
         var runProp = Run;
         var session = Session;
         var now = new Signal<DateTimeOffset>(DateTimeOffset.UtcNow);
-        var snapshot = new Computed<FlowRun?>(() => (runProp.Value ?? PtRuns.Latest(session)) is { } r ? FlowRun.From(r) : null);
+        var snapshot = new Computed<FlowRun?>(() => PtRuns.Snapshot(runProp.Value, session));
+        // The open row, as run id and step id: a new run's step with the same id does not open.
         var open = new Signal<string?>(null);
+        string RunKey() => snapshot.Value?.Id ?? "";
         SetInterval(() =>
         {
             if (snapshot.Value is { IsLive: true })
@@ -95,6 +97,8 @@ public sealed class PtRunInspector : Component
         {
             FlowStep? Step() => snapshot.Value?.Find(id);
             var first = Step()!;
+            var key = RunKey() + "|" + id;
+            string State() => Step() is { } s ? PtFormat.StepState(s, At()) : "running";
 
             string Bar()
             {
@@ -113,36 +117,38 @@ public sealed class PtRunInspector : Component
                 ? FlowText.Count(s.InputTokens ?? 0) + " / " + FlowText.Count(s.OutputTokens ?? 0)
                 : "";
 
-            return Li(Attr("data-slot", "waterfall-row"), Attr("data-step-id", id), Attr("data-status", () => Step() is { } s ? PtFormat.StatusName(s.Status) : "running"),
+            return Li(Attr("data-slot", "waterfall-row"), Attr("data-step-id", id), Attr("data-status", State),
                 Class("flex min-w-0 flex-col"),
                 Button(
                     Attr("type", "button"),
-                    Attr("aria-expanded", () => open.Value == id ? "true" : "false"),
-                    Attr("aria-label", () => PtFormat.KindName(first.Kind) + " " + first.Name + ", " + (Step() is { } s ? PtFormat.StatusName(s.Status) + ", " + FlowText.Duration(s.DurationAt(At())) : "")),
+                    Attr("aria-expanded", () => open.Value == key ? "true" : "false"),
+                    Attr("aria-label", () => PtFormat.KindName(first.Kind) + " " + first.Name + ", " + State() + (Step() is { } s ? ", " + FlowText.Duration(s.DurationAt(At())) : "")),
                     Class(RowClasses),
-                    OnClick(() => open.Value = open.Peek() == id ? null : id),
+                    OnClick(() => open.Value = open.Peek() == key ? null : key),
                     Span(Class("flex min-w-0 items-center gap-1.5"), Style("padding-inline-start:" + (depth * 14).ToString(CultureInfo.InvariantCulture) + "px"),
                         PtAgentFlow.Icon(PtFormat.KindIcon(first.Kind), "size-3.5 shrink-0 text-muted-foreground"),
                         Span(Class(first.Kind == ChatRunStepKind.Tool ? "min-w-0 truncate font-mono text-[11px]" : "min-w-0 truncate"), Attr("title", first.Name), first.Name)),
                     Div(Class("relative h-5 min-w-0"),
                         Div(Class("absolute inset-x-0 top-1/2 h-px bg-border")),
                         Div(Attr("data-slot", "waterfall-bar"),
-                            Class(() => Step() switch
+                            Class(() => State() switch
                             {
-                                { Status: ChatRunStepStatus.Error } => "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-destructive",
-                                { Status: ChatRunStepStatus.Running } => "absolute top-1/2 h-2.5 -translate-y-1/2 animate-pulse rounded-full bg-primary motion-reduce:animate-none",
+                                "failed" => "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-destructive",
+                                "running" => "absolute top-1/2 h-2.5 -translate-y-1/2 animate-pulse rounded-full bg-primary motion-reduce:animate-none",
+                                "stopped" => "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full border border-dashed border-muted-foreground/60 bg-muted",
+                                "rejected" => "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-warning/70",
                                 _ => "absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-primary/70",
                             }),
                             Style(Bar))),
                     Span(Class("flex flex-col items-end leading-tight tabular-nums"),
                         Span(Class("text-foreground"), Text(() => Step() is { } s ? FlowText.Duration(s.DurationAt(At())) : "")),
                         Span(Class("text-[10px] text-muted-foreground"), Text(Tokens)))),
-                When(() => open.Value == id, () => Div(Attr("data-slot", "waterfall-detail"), Class("mx-2 mb-2 flex min-w-0 flex-col gap-2 rounded-lg border border-border p-3"),
+                When(() => open.Value == key, () => Div(Attr("data-slot", "waterfall-detail"), Class("mx-2 mb-2 flex min-w-0 flex-col gap-2 rounded-lg border border-border p-3"),
                     Span(Class("text-xs text-muted-foreground"), Text(() => Step() is { } s
-                        ? PtFormat.KindName(s.Kind) + " · " + PtFormat.StatusName(s.Status) + " · started at " + FlowText.Seconds((s.StartedAt - snapshot.Value!.StartedAt).TotalMilliseconds)
+                        ? PtFormat.KindName(s.Kind) + " · " + PtFormat.StepWords(State(), s.Kind).ToLowerInvariant() + " · started at " + FlowText.Seconds((s.StartedAt - snapshot.Value!.StartedAt).TotalMilliseconds)
                         : "")),
                     When(() => Step()?.Input is { Length: > 0 }, () => PtAgentFlow.CodeSection("Input", () => Step()?.Input, false, "waterfall-input")),
-                    When(() => Step()?.Output is { Length: > 0 }, () => PtAgentFlow.CodeSection(Step()?.Status == ChatRunStepStatus.Error ? "Error" : "Output", () => Step()?.Output, Step()?.Status == ChatRunStepStatus.Error, "waterfall-output")),
+                    When(() => Step()?.Output is { Length: > 0 }, () => PtAgentFlow.CodeSection(State() == "failed" ? "Error" : "Output", () => Step()?.Output, State() == "failed", "waterfall-output")),
                     When(() => Step() is { Input: null or "", Output: null or "" }, () => Span(Class("text-xs text-muted-foreground"), "No input or output recorded.")))));
         }
 
@@ -154,7 +160,8 @@ public sealed class PtRunInspector : Component
                 () => Div(Class("flex min-w-0 flex-col gap-1"),
                     Axis(),
                     Ul(Attr("aria-label", AriaLabel), Class("flex min-w-0 flex-col"),
-                        Each(Rows, r => r.Id + "|" + r.Depth.ToString(CultureInfo.InvariantCulture), r => Row(r.Id, r.Depth)))),
+                        // Keyed by the run too: two runs reuse step ids ("c1"), and a row reads its kind and name once.
+                        Each(Rows, r => RunKey() + "|" + r.Id + "|" + r.Depth.ToString(CultureInfo.InvariantCulture), r => Row(r.Id, r.Depth)))),
                 () => Div(Attr("data-slot", "run-inspector-empty"), Class("rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground"),
                     "No run yet. Send a message and its steps appear here.")));
     }

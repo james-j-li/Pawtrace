@@ -19,6 +19,14 @@ internal static class SupportAgent
 
     public static readonly string[] Suggestions = [RefundPrompt, ParcelPrompt, InjectionPrompt];
 
+    /// <summary>The three scenarios, with the short label of the quick prompts above the prompt box.</summary>
+    public static readonly (string Key, string Label, string Prompt)[] Scenarios =
+    [
+        ("refund", "Refund (approval)", RefundPrompt),
+        ("parcel", "Parcel (tool fails)", ParcelPrompt),
+        ("injection", "Injection (blocked)", InjectionPrompt),
+    ];
+
     public static AgentBlueprint Blueprint { get; } = new("Support agent")
     {
         Description = "Answers customers about orders, deliveries and refunds for an online shop.",
