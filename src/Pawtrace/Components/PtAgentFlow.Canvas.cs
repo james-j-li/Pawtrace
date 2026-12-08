@@ -14,7 +14,7 @@ public sealed partial class PtAgentFlow
     internal const string NodeClasses =
         "pt-node absolute flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-lg border text-start text-[13px] leading-snug " +
         "outline-none transition-[border-color,background-color,box-shadow] duration-200 hover:border-ring/60 " +
-        "focus-visible:ring-[3px] focus-visible:ring-ring/50";
+        "focus-visible:ring-[3px] focus-visible:ring-ring/50 scroll-my-16";
 
     // The look of each state. Without a run every node reads as built (no state).
     private static string StateClasses(FlowState state, bool hasRun, bool selected)

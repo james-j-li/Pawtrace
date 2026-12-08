@@ -159,7 +159,7 @@ public sealed partial class PtAgentFlow
         {
             Side = PanelSide.Bottom,
             ShowCloseButton = false,
-            Attributes = [Attr("data-slot", "flow-detail-sheet"), Class("pt-detail-sheet max-h-[85dvh]! gap-0 text-card-foreground")],
+            Attributes = [Attr("data-slot", "flow-detail-sheet"), Class("pt-detail-sheet max-h-[85dvh]! gap-0 text-card-foreground sm:mx-auto sm:max-w-2xl")],
             ChildContent = new Slot(() => new Content[]
             {
                 new BzDrawerTitle

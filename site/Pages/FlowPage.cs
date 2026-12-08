@@ -85,7 +85,7 @@ public static class FlowPage
                 Session = session,
                 Pane = pane,
                 Chat = new Slot(() => Chat()),
-                Debugger = new Slot(() => Div(Class("px-3 py-4 sm:p-6"), Debugger())),
+                Debugger = new Slot(() => Div(Class("px-3 py-4 sm:p-6 [@media(max-height:30rem)]:py-3"), Debugger())),
             });
     }
 }
