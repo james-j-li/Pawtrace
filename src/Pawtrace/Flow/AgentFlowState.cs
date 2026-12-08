@@ -53,6 +53,12 @@ public enum FlowState
 
     /// <summary>Its last call failed (a guardrail blocked).</summary>
     Error,
+
+    /// <summary>Cut short: the run was stopped while it was here (neither done nor failed).</summary>
+    Stopped,
+
+    /// <summary>The person rejected the approval it asks first: it did not run.</summary>
+    Rejected,
 }
 
 /// <summary>Why a step is listed under a node.</summary>
@@ -162,6 +168,16 @@ public sealed class AgentFlowState
     /// <summary>The run ended by <see cref="At"/>.</summary>
     public bool Finished => Run?.EndedAt is { } end && end <= At;
 
+    /// <summary>The run ended by <see cref="At"/> because the person stopped it.</summary>
+    public bool Stopped => Finished && Run!.Stopped;
+
+    /// <summary>
+    /// The nodes whose approval the person rejected by <see cref="At"/> (tools that did not run), in
+    /// id order: the run summary says they were not executed.
+    /// </summary>
+    public IReadOnlyList<string> RejectedNodes =>
+        _nodes.Where(n => n.Value.State == FlowState.Rejected).Select(n => n.Key).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+
     /// <summary>Some step maps to "Other": the flow shows that node.</summary>
     public bool HasOther => StepNodes.Values.Contains(FlowIds.Other);
 
@@ -246,7 +262,8 @@ public sealed class AgentFlowState
 
     /// <summary>
     /// The kind of <see cref="Status"/>, for its icon: "blueprint" (no run), "active", "waiting" (an
-    /// approval is open), "done", "blocked" (a guardrail stopped it) or "error".
+    /// approval is open), "done", "stopped" (the person pressed Stop), "blocked" (a guardrail stopped
+    /// it) or "error".
     /// </summary>
     public string Tone
     {
@@ -262,7 +279,7 @@ public sealed class AgentFlowState
                 return CurrentStep?.Kind == ChatRunStepKind.Approval ? "waiting" : "active";
             }
 
-            return Run.Error is { Length: > 0 } ? "error" : BlockedBy is not null ? "blocked" : "done";
+            return Run.Error is { Length: > 0 } ? "error" : Run.Stopped ? "stopped" : BlockedBy is not null ? "blocked" : "done";
         }
     }
 
@@ -282,6 +299,11 @@ public sealed class AgentFlowState
                 if (run.Error is { Length: > 0 } error)
                 {
                     return "Failed after " + took + ": " + FlowText.FirstLine(error, 80);
+                }
+
+                if (run.Stopped)
+                {
+                    return "Stopped after " + took;
                 }
 
                 return BlockedBy is { } blocked ? "Blocked by " + blocked.Name + " in " + took : "Done in " + took;
@@ -390,7 +412,7 @@ public sealed class AgentFlowState
         nodes[FlowIds.Input] = new FlowNodeState(run.StartedAt <= at ? FlowState.Done : FlowState.Idle, 0, TimeSpan.Zero, null, Array.Empty<FlowCall>(), 0, 0);
         var ended = run.EndedAt is { } end && end <= at;
         var replyState = ended
-            ? (run.Error is { Length: > 0 } ? FlowState.Error : FlowState.Done)
+            ? (run.Error is { Length: > 0 } ? FlowState.Error : run.Stopped ? FlowState.Stopped : FlowState.Done)
             : run.FirstTextAt is { } first && first <= at && !run.Steps.Any(s => s.RunningAt(at)) ? FlowState.Active : FlowState.Idle;
         nodes[FlowIds.Reply] = new FlowNodeState(replyState, 0, TimeSpan.Zero, ended ? FlowText.FirstLine(run.Error) : null, Array.Empty<FlowCall>(), 0, 0);
 
@@ -400,7 +422,10 @@ public sealed class AgentFlowState
             // Without model steps of its own, the agent counts as reached unless an input check stopped the run.
             var blocked = nodes.Any(n => n.Key.StartsWith("guard:", StringComparison.Ordinal) && n.Value.State == FlowState.Error
                 && blueprint.FindGuardrail(n.Key.Substring(6))?.Stage != GuardrailStage.Output);
-            nodes[FlowIds.Agent] = new FlowNodeState(busy && !blocked ? FlowState.Active : ended && !blocked ? FlowState.Done : FlowState.Idle, 0, TimeSpan.Zero, null, Array.Empty<FlowCall>(), 0, 0);
+            var agentState = busy && !blocked ? FlowState.Active
+                : ended && !blocked ? (run.Stopped ? FlowState.Stopped : FlowState.Done)
+                : FlowState.Idle;
+            nodes[FlowIds.Agent] = new FlowNodeState(agentState, 0, TimeSpan.Zero, null, Array.Empty<FlowCall>(), 0, 0);
         }
 
         return new AgentFlowState(blueprint, run, at, map, nodes);
@@ -449,15 +474,19 @@ public sealed class AgentFlowState
 
         var state = active ? FlowState.Active
             : last is null ? FlowState.Idle
+            : last.Outcome == FlowStepOutcome.Stopped ? FlowState.Stopped
+            : last.Outcome == FlowStepOutcome.Rejected ? FlowState.Rejected
             : last.Status == ChatRunStepStatus.Error ? FlowState.Error
             : FlowState.Done;
 
         string? result = null;
         if (last is not null)
         {
-            result = guardrail
-                ? (last.Status == ChatRunStepStatus.Error ? "blocked" + (FlowText.FirstLine(last.Output, 100) is { } why ? ": " + why : "") : "passed")
-                : FlowText.FirstLine(last.Output);
+            result = state == FlowState.Stopped ? "stopped"
+                : state == FlowState.Rejected ? "rejected: not run"
+                : guardrail
+                    ? (last.Status == ChatRunStepStatus.Error ? "blocked" + (FlowText.FirstLine(last.Output, 100) is { } why ? ": " + why : "") : "passed")
+                    : FlowText.FirstLine(last.Output);
         }
 
         return new FlowNodeState(state, count, total, result, calls, inTokens, outTokens);
@@ -545,15 +574,18 @@ public sealed class AgentFlowState
             map[step.Id] = node;
         }
 
-        // An approval gates the next call of a tool that asks first (each call claimed once); while that
-        // call has not started, the tool that asks first that the approval names, or the only one.
+        // An approved (or still waiting) approval gates the next call of a tool that asks first that
+        // starts once it is answered (each call claimed once); while that call has not started, and for an
+        // approval that was rejected or never answered (its tool did not run because of it), the tool that
+        // asks first that the approval names, or the only one.
         var claimed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var approval in approvals)
         {
             string? node = null;
-            foreach (var step in steps)
+            var from = approval.EndedAt ?? approval.StartedAt;
+            foreach (var step in approval.Interrupted ? Array.Empty<FlowStep>() : steps)
             {
-                if (step.Kind == ChatRunStepKind.Tool && step.StartedAt >= approval.StartedAt && !claimed.Contains(step.Id)
+                if (step.Kind == ChatRunStepKind.Tool && step.StartedAt >= from && !claimed.Contains(step.Id)
                     && map.TryGetValue(step.Id, out var toolNode) && AsksFirst(toolNode))
                 {
                     claimed.Add(step.Id);

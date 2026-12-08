@@ -13,11 +13,14 @@ namespace Site;
 public sealed class SiteHeader : Component
 {
     protected override Node Build() =>
-        Header(Class("sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur"),
-            Div(Class("mx-auto flex h-(--site-header) max-w-screen-2xl items-center gap-2 px-3 sm:gap-3 sm:px-6"),
+        // Its border is inside --site-header (border-box), so a page that fills the rest of the screen
+        // (the demo) adds up to the screen exactly.
+        Header(Class("sticky top-0 z-40 h-(--site-header) border-b border-border bg-background/85 backdrop-blur"),
+            Div(Class("mx-auto flex h-full max-w-screen-2xl items-center gap-2 px-3 sm:gap-3 sm:px-6"),
                 Logo(),
-                Nav(Class("ms-1 flex items-center gap-1 text-sm whitespace-nowrap sm:ms-4"), Attr("aria-label", "Main"),
-                    NavItem("/flow", "Demo")),
+                Nav(Class("ms-0.5 flex min-w-0 items-center gap-0.5 text-sm whitespace-nowrap sm:ms-4 sm:gap-1"), Attr("aria-label", "Main"),
+                    NavItem("/flow", "Demo", "Demo"),
+                    NavItem("/how-it-works", "How it works", "Guide")),
                 Div(Class("ms-auto flex items-center gap-1.5 sm:gap-2"),
                     new BzPresetSwitcher
                     {
@@ -35,8 +38,10 @@ public sealed class SiteHeader : Component
                 new BzIcon { Icon = SiteIcons.Paw, Attributes = [Class("size-4.5")] }),
             Span(Class("hidden min-[400px]:inline"), "Pawtrace"));
 
-    private static Node NavItem(string href, string label) =>
-        Link(href, Class(() => "inline-flex items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground pointer-coarse:min-h-10 " +
+    // On a phone the shorter label, so the bar fits 360px.
+    private static Node NavItem(string href, string label, string shortLabel) =>
+        Link(href, Attr("data-nav", href.TrimStart('/')), Class(() => "inline-flex items-center rounded-md px-2 py-1.5 transition-colors hover:text-foreground sm:px-2.5 pointer-coarse:min-h-11 " +
                 (Router.Current is { } r && r.IsActive(href) ? "text-foreground" : "text-muted-foreground")),
-            label);
+            Attr("aria-current", () => Router.Current is { } r && r.IsActive(href) ? "page" : null),
+            label == shortLabel ? Text(label) : Spread(Span(Class("sm:hidden"), shortLabel), Span(Class("hidden sm:inline"), label)));
 }

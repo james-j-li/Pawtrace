@@ -15,6 +15,7 @@ public sealed class App : Component
             Routes(
                 NotFoundPage.Build,
                 Route("/", LandingPage.Build),
-                Route("/flow", FlowPage.Build)));
+                Route("/flow", FlowPage.Build),
+                Route("/how-it-works", HowItWorksPage.Build)));
     }
 }

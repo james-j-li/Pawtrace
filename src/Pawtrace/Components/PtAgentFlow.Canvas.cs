@@ -24,6 +24,8 @@ public sealed partial class PtAgentFlow
             FlowState.Active => "pt-pulse border-primary bg-primary/5 text-card-foreground",
             FlowState.Done => "border-border bg-card text-card-foreground",
             FlowState.Error => "border-destructive/60 bg-destructive/5 text-card-foreground",
+            FlowState.Stopped => "border-dashed border-muted-foreground/50 bg-muted/40 text-card-foreground",
+            FlowState.Rejected => "border-warning/60 bg-warning/5 text-card-foreground",
             _ => "border-border bg-card text-muted-foreground",
         };
         return selected ? look + " ring-2 ring-ring/40" : look;
@@ -35,7 +37,7 @@ public sealed partial class PtAgentFlow
             Attr("data-slot", "flow-canvas"),
             Attr("role", "group"),
             Attr("aria-label", ariaLabel),
-            Attr("data-layout", () => view.Layout.Value is { Vertical: true } ? "vertical" : "horizontal"),
+            Attr("data-layout", () => view.Layout.Value?.Mode ?? "horizontal"),
             Class("relative w-full min-w-0"),
             Style(() => "height:" + Px(view.Layout.Value?.Height ?? 320)),
             Edges(view),
@@ -180,6 +182,8 @@ public sealed partial class PtAgentFlow
         FlowState.Active => kind == FlowNodeKind.Guardrail ? "checking" : "running now",
         FlowState.Done => kind == FlowNodeKind.Guardrail ? "passed" : "done",
         FlowState.Error => kind == FlowNodeKind.Guardrail ? "blocked" : "failed",
+        FlowState.Stopped => "stopped",
+        FlowState.Rejected => "rejected, not run",
         _ => "not reached",
     };
 
@@ -199,8 +203,18 @@ public sealed partial class PtAgentFlow
             "active" => Icon(BzGlyphs.Loader2, "size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"),
             "done" => Icon(BzGlyphs.Check, "size-3.5 shrink-0 text-muted-foreground"),
             "error" => Icon(BzGlyphs.AlertCircle, "size-3.5 shrink-0 text-destructive"),
+            "stopped" => Icon(PtIcons.StopCircle, "size-3.5 shrink-0 text-muted-foreground"),
+            "rejected" => Icon(PtIcons.Ban, "size-3.5 shrink-0 text-warning"),
             _ => Span(Class("hidden")),
         });
+
+    /// <summary>
+    /// A name that wraps rather than being cut: a code name breaks after '_', '.', '-' and '/' (each part
+    /// an inline block, so the text copies as it is), a part too long for the line anywhere.
+    /// </summary>
+    internal static Content Name(string name, bool code) => code
+        ? Spread(FlowLayout.BreakParts(name, words: false).Select(p => (Content)Span(Class("inline-block max-w-full [overflow-wrap:anywhere]"), p)).ToArray())
+        : Text(name);
 
     private static Content CountBadge(Func<FlowNodeState> node) => When(
         () => node().CallCount > 0,
@@ -219,7 +233,7 @@ public sealed partial class PtAgentFlow
                         : state == "active" ? "flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
                         : state == "error" ? "flex size-6 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive"
                         : "flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"),
-                    Icon(state == "done" ? BzGlyphs.Check : state == "error" ? BzGlyphs.AlertCircle : info.Icon, "size-3.5"))),
+                    Icon(state == "done" ? BzGlyphs.Check : state == "error" ? BzGlyphs.AlertCircle : state == "stopped" ? PtIcons.StopCircle : info.Icon, "size-3.5"))),
             Span(Class("min-w-0 truncate font-medium"), info.Title));
 
     private static Node Guard(NodeInfo info, Func<FlowNodeState> node, Func<bool> hasRun) =>
@@ -230,10 +244,10 @@ public sealed partial class PtAgentFlow
                     k == "x" ? "size-4 shrink-0 text-destructive" : "size-4 shrink-0 text-muted-foreground")),
             Div(Class("flex min-w-0 flex-1 flex-col"),
                 Span(Class("line-clamp-2 font-medium break-words"), Attr("title", info.Title), info.Title),
-                When(() => hasRun() && node().State is FlowState.Done or FlowState.Error, () => Span(
+                When(() => hasRun() && node().State is FlowState.Done or FlowState.Error or FlowState.Stopped, () => Span(
                     Attr("data-slot", "flow-guard-result"),
                     Class(() => node().State == FlowState.Error ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"),
-                    Text(() => node().State == FlowState.Error ? "blocked" : "passed")))),
+                    Text(() => node().State switch { FlowState.Error => "blocked", FlowState.Stopped => "stopped", _ => "passed" })))),
             When(() => hasRun() && node().State == FlowState.Active, () => Icon(BzGlyphs.Loader2, "size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none")));
 
     private static Node Agent(FlowView view, NodeInfo info)
@@ -296,16 +310,23 @@ public sealed partial class PtAgentFlow
             return state.CurrentStep is { Kind: ChatRunStepKind.Approval } step && state.NodeOf(step.Id) == id;
         }
 
+        bool Rejected() => hasRun() && node().State == FlowState.Rejected;
+
         return Div(Class("flex h-full min-w-0 flex-col gap-1 px-3 py-2.5"),
-            Div(Class("flex min-w-0 items-center gap-2"),
-                Icon(info.Icon, "size-4 shrink-0 text-muted-foreground"),
-                Span(Class(info.Mono ? "min-w-0 flex-1 truncate font-mono text-xs font-medium" : "min-w-0 flex-1 truncate font-medium"), Attr("title", info.Title), info.Title),
+            Div(Class("flex min-w-0 items-start gap-2"),
+                Icon(info.Icon, info.Mono ? "mt-px size-3.5 shrink-0 text-muted-foreground" : "mt-0.5 size-3.5 shrink-0 text-muted-foreground"),
+                Span(Attr("data-slot", "flow-node-name"), Class(info.Mono ? "min-w-0 flex-1 line-clamp-3 font-mono text-xs leading-4 font-medium" : "min-w-0 flex-1 line-clamp-3 font-medium break-words"),
+                    Attr("title", info.Title), Name(info.Title, info.Mono)),
                 StateMark(node, hasRun)),
             Div(Class("truncate text-xs text-muted-foreground"), Attr("title", info.Subtitle), info.Subtitle),
             Div(Class("mt-auto flex min-w-0 items-center gap-1.5"),
                 info.AsksFirst
-                    ? Span(Attr("data-slot", "flow-asks-first"), Class("inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 text-[11px] leading-4 text-muted-foreground"),
-                        Icon(PtIcons.ShieldLock, "size-3"), Text(() => Waiting() ? "waiting for you" : "asks first"))
+                    ? Span(Attr("data-slot", "flow-asks-first"),
+                        Class(() => Rejected()
+                            ? "inline-flex min-w-0 items-center gap-1 rounded-full border border-warning/60 bg-warning/10 px-1.5 text-[11px] leading-4 font-medium text-foreground"
+                            : "inline-flex min-w-0 items-center gap-1 rounded-full border border-border px-1.5 text-[11px] leading-4 text-muted-foreground"),
+                        Icon(PtIcons.ShieldLock, "size-3 shrink-0"),
+                        Span(Class("truncate"), Text(() => Waiting() ? "waiting for you" : Rejected() ? "rejected, not run" : "asks first")))
                     : Spread(),
                 CountBadge(node),
                 Span(Class("ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground"),
@@ -317,9 +338,9 @@ public sealed partial class PtAgentFlow
         var agent = view.Blueprint.FindSubAgent(info.Title);
         var tools = agent?.Tools ?? Array.Empty<AgentTool>();
         return Div(Class("flex h-full min-w-0 flex-col gap-1 px-3 py-2.5"),
-            Div(Class("flex min-w-0 items-center gap-2"),
-                Icon(PtIcons.Robot, "size-4 shrink-0 text-muted-foreground"),
-                Span(Class("min-w-0 flex-1 truncate font-medium"), Attr("title", info.Title), info.Title),
+            Div(Class("flex min-w-0 items-start gap-2"),
+                Icon(PtIcons.Robot, "mt-0.5 size-3.5 shrink-0 text-muted-foreground"),
+                Span(Attr("data-slot", "flow-node-name"), Class("min-w-0 flex-1 line-clamp-3 font-medium break-words"), Attr("title", info.Title), info.Title),
                 StateMark(node, hasRun)),
             // The count on the second line, so it never cuts the name short.
             Div(Class("flex min-w-0 items-center gap-1.5"),
@@ -338,10 +359,10 @@ public sealed partial class PtAgentFlow
             Attr("data-slot", "flow-sub-tool"),
             Attr("data-node", id),
             Attr("data-state", () => HasRun() ? PtFormat.StateName(Node().State) : "none"),
-            Class(() => "flex h-[22px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-xs transition-colors " +
+            Class(() => "flex min-h-[22px] min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs transition-colors " +
                 (HasRun() && Node().State == FlowState.Active ? "bg-primary/10 text-foreground" : HasRun() && Node().State == FlowState.Idle ? "bg-muted/50 text-muted-foreground" : "bg-muted/50 text-foreground")),
             Icon(BzGlyphs.Tool, "size-3 shrink-0 text-muted-foreground"),
-            Span(Class("min-w-0 flex-1 truncate font-mono text-[11px]"), tool.Name),
+            Span(Attr("data-slot", "flow-node-name"), Class("min-w-0 flex-1 font-mono text-[11px] leading-[14px]"), Attr("title", tool.Name), Name(tool.Name, code: true)),
             StateMark(Node, HasRun));
     }
 

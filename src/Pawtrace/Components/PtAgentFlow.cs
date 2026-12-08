@@ -78,7 +78,7 @@ public sealed partial class PtAgentFlow : Component
 
         return Div(
             Attr("data-slot", "agent-flow"),
-            Attr("data-state", () => view.State.Value.Run is null ? "blueprint" : view.State.Value.Finished ? "finished" : "live"),
+            Attr("data-state", () => view.State.Value.Run is null ? "blueprint" : view.Replaying ? "replay" : view.State.Value.Finished ? "finished" : "live"),
             Splat(Attributes, RootClasses),
             Div(Class("grid min-w-0 gap-4 @5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:items-start"),
                 Div(Class("flex min-w-0 flex-col gap-3"),
@@ -139,6 +139,7 @@ public sealed partial class PtAgentFlow : Component
                     "active" => Icon(BzGlyphs.Loader2, "size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"),
                     "waiting" => Icon(PtIcons.Hand, "size-4 shrink-0 text-primary"),
                     "done" => Icon(BzGlyphs.CircleCheck, "size-4 shrink-0 text-muted-foreground"),
+                    "stopped" => Icon(PtIcons.StopCircle, "size-4 shrink-0 text-muted-foreground"),
                     "blocked" => Icon(PtIcons.ShieldX, "size-4 shrink-0 text-destructive"),
                     "error" => Icon(BzGlyphs.AlertCircle, "size-4 shrink-0 text-destructive"),
                     _ => Icon(PtIcons.Flow, "size-4 shrink-0 text-muted-foreground"),
@@ -171,13 +172,15 @@ public sealed partial class PtAgentFlow : Component
 
     // ---- replay -----------------------------------------------------------------------------------
 
+    // The slider's scale: a percent of the run. Its keys then move sensibly: an arrow 1%, PageUp and
+    // PageDown 10%, Home and End to the start and the end (where it follows the run again).
     private static readonly Segment[] Speeds = [new("0.5", "0.5×"), new("1", "1×"), new("2", "2×"), new("4", "4×")];
 
     private static Content Replay(FlowView view) => When(
         () => view.Snapshot.Value is not null,
         () => Div(
             Attr("data-slot", "flow-replay"),
-            Attr("data-replaying", () => view.ReplayAt.Value is null ? null : "true"),
+            Attr("data-replaying", () => view.Replaying ? "true" : null),
             Class("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-2.5 py-2"),
             new BzButton
             {
@@ -236,7 +239,7 @@ public sealed partial class PtAgentFlow : Component
 /// <summary>The state one <see cref="PtAgentFlow"/> keeps: the run, the clock, the replay, the selection.</summary>
 internal sealed class FlowView
 {
-    public const double SliderMax = 1000;
+    public const double SliderMax = 100;
     private const int Tick = 50;
     private readonly Func<ChatRun?> _source;
     private readonly Action<string?>? _onSelect;
@@ -249,11 +252,17 @@ internal sealed class FlowView
         Width = new Signal<double>(fixedWidth);
         FixedWidth = fixedWidth > 0;
 
-        Snapshot = new Computed<FlowRun?>(() => _source() is { } r ? FlowRun.From(r) : null);
+        Snapshot = new Computed<FlowRun?>(() => PtRuns.Snapshot(run.Value, session));
+
+        // A replay position belongs to the run it was set on, and a live run is never replayed: a new
+        // run (or another one picked) shows live whatever the slider said, even before the effect
+        // below has reset it.
         State = new Computed<AgentFlowState>(() =>
         {
             var snapshot = Snapshot.Value;
-            DateTimeOffset? at = snapshot is not null && ReplayAt.Value is { } ms ? snapshot.StartedAt.AddMilliseconds(ms) : null;
+            DateTimeOffset? at = snapshot is { IsLive: false } && ReplayAt.Value is { } ms && ReplayRun.Value == RunKey(snapshot)
+                ? snapshot.StartedAt.AddMilliseconds(ms)
+                : null;
             return AgentFlowState.Compute(blueprint, snapshot, at, Now.Value);
         });
         var layoutKey = new Computed<(double, bool, bool)>(() => (Width.Value, State.Value.HasGenericApproval, State.Value.HasOther));
@@ -265,16 +274,17 @@ internal sealed class FlowView
         {
             _ = runId.Value;
             ReplayAt.Value = null;
+            ReplayRun.Value = null;
             Playing.Value = false;
             SelectedStep.Value = null;
+            ChipElements.Clear();
         });
 
         // The slider follows the replay (the end while following).
         _ = new Effect(() =>
         {
             var duration = DurationMs();
-            var at = ReplayAt.Value;
-            var value = at is { } ms && duration > 0 ? Math.Round(ms / duration * SliderMax) : SliderMax;
+            var value = Replaying && duration > 0 ? Math.Round(ReplayAt.Value!.Value / duration * SliderMax) : SliderMax;
             if (Math.Abs(Slider.Peek() - value) > 0.5)
             {
                 Slider.Value = value;
@@ -297,7 +307,7 @@ internal sealed class FlowView
         // While a run is live on a top-to-bottom layout, the node the agent is in scrolls into view
         // (smoothly where the scroller says so, see PtAgentWorkspace), unless the person just scrolled.
         var follow = new Computed<string?>(() =>
-            Snapshot.Value is { IsLive: true } && ReplayAt.Value is null && Layout.Value is { Vertical: true } ? State.Value.ActiveNodeId : null);
+            Snapshot.Value is { IsLive: true } && Layout.Value is { Vertical: true } ? State.Value.ActiveNodeId : null);
         _ = new Effect(() =>
         {
             if (follow.Value is { } id)
@@ -395,6 +405,12 @@ internal sealed class FlowView
     /// <summary>The replay's position in milliseconds from the run's start; null follows the run (live, or its end).</summary>
     public Signal<double?> ReplayAt { get; } = new(null);
 
+    /// <summary>The run <see cref="ReplayAt"/> was set on (see <see cref="RunKey"/>).</summary>
+    public Signal<string?> ReplayRun { get; } = new(null);
+
+    /// <summary>A run's identity for the replay and for keying its steps' elements (runs reuse step ids).</summary>
+    public static string RunKey(FlowRun? run) => run is null ? "" : run.Id ?? run.StartedAt.UtcTicks.ToString(CultureInfo.InvariantCulture);
+
     public Signal<bool> Playing { get; } = new(false);
 
     public Signal<string> Speed { get; } = new("1");
@@ -416,7 +432,10 @@ internal sealed class FlowView
 
     public double DurationMs() => Snapshot.Value is { EndedAt: { } end } run ? (end - run.StartedAt).TotalMilliseconds : 0;
 
-    public double PositionMs() => ReplayAt.Value ?? DurationMs();
+    public double PositionMs() => Replaying ? ReplayAt.Value!.Value : DurationMs();
+
+    /// <summary>A finished run is shown as of a moment of its replay (tracked).</summary>
+    public bool Replaying => ReplayAt.Value is not null && Snapshot.Value is { IsLive: false } run && ReplayRun.Value == RunKey(run);
 
     public void Select(string? node, string? step = null)
     {
@@ -437,9 +456,15 @@ internal sealed class FlowView
             return;
         }
 
-        if (ReplayAt.Peek() is null)
+        if (!Replayable)
+        {
+            return;
+        }
+
+        if (ReplayAt.Peek() is null || ReplayRun.Peek() != RunKey(Snapshot.Value))
         {
             ReplayAt.Value = 0;
+            ReplayRun.Value = RunKey(Snapshot.Value);
         }
 
         Playing.Value = true;
@@ -454,7 +479,8 @@ internal sealed class FlowView
 
         Playing.Value = false;
         var duration = DurationMs();
-        ReplayAt.Value = value >= SliderMax ? null : value / SliderMax * duration;
+        ReplayAt.Value = value >= SliderMax ? null : Math.Max(0, value) / SliderMax * duration;
+        ReplayRun.Value = RunKey(Snapshot.Value);
     }
 
     private void OnTick()
@@ -466,6 +492,12 @@ internal sealed class FlowView
 
         if (!Playing.Peek())
         {
+            return;
+        }
+
+        if (!Replayable)
+        {
+            Playing.Value = false;
             return;
         }
 

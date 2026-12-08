@@ -24,11 +24,13 @@ public sealed partial class PtAgentFlow
         "max-sm:flex-nowrap max-sm:snap-x max-sm:snap-proximity max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:scroll-smooth max-sm:scroll-ps-1 " +
         "max-sm:py-1 max-sm:ps-1 max-sm:pe-10 max-sm:-mx-1 max-sm:motion-reduce:scroll-auto";
 
-    private static string ChipState(ChatRunStepStatus status, bool selected) =>
-        (status switch
+    private static string ChipState(string state, bool selected) =>
+        (state switch
         {
-            ChatRunStepStatus.Running => "border-primary/60 bg-primary/5 text-foreground",
-            ChatRunStepStatus.Error => "border-destructive/50 bg-destructive/5 text-foreground",
+            "running" => "border-primary/60 bg-primary/5 text-foreground",
+            "failed" => "border-destructive/50 bg-destructive/5 text-foreground",
+            "stopped" => "border-dashed border-muted-foreground/50 bg-muted/40 text-foreground hover:bg-muted/70",
+            "rejected" => "border-warning/60 bg-warning/5 text-foreground hover:bg-warning/10",
             _ => "border-border bg-card text-foreground hover:bg-muted/60",
         }) + (selected ? " ring-2 ring-ring/40" : "");
 
@@ -72,7 +74,9 @@ public sealed partial class PtAgentFlow
                 }
             }
 
-            return groups.Select(g => (g.Top + "|" + string.Join(",", g.Children), g.Top, (IReadOnlyList<string>)g.Children)).ToArray();
+            // Keyed by the run too: runs reuse step ids ("c1"), and a chip reads its kind and name once.
+            var runKey = FlowView.RunKey(run);
+            return groups.Select(g => (runKey + "|" + g.Top + "|" + string.Join(",", g.Children), g.Top, (IReadOnlyList<string>)g.Children)).ToArray();
         }
 
         return When(
@@ -80,7 +84,7 @@ public sealed partial class PtAgentFlow
             () => Div(Attr("data-slot", "flow-steps"), Class("flex min-w-0 flex-col gap-2"),
                 Div(Class("flex items-baseline justify-between gap-2"),
                     H3(Class("text-xs font-medium tracking-wide text-muted-foreground uppercase"), "Steps"),
-                    Span(Class("text-xs text-muted-foreground"), Text(() => view.State.Value.VisibleSteps.Count == 0 ? "None yet" : "In the order they started"))),
+                    Span(Class("text-xs text-muted-foreground"), Text(() => view.State.Value.VisibleSteps.Count == 0 ? (view.State.Value.Finished ? "None" : "None yet") : "In the order they started"))),
                 Strip(view,
                     Each(Groups, g => g.Key, g => g.Children.Count == 0
                         ? Li(Class("max-w-full min-w-0 max-sm:shrink-0"), Chip(view, g.Top))
@@ -101,7 +105,7 @@ public sealed partial class PtAgentFlow
     private static Node Chip(FlowView view, string stepId)
     {
         FlowStep? Step() => view.State.Value.Run?.Find(stepId);
-        ChatRunStepStatus Status() => Step() is { } s ? PtFormat.StatusAt(s, view.State.Value.At) : ChatRunStepStatus.Running;
+        string Status() => Step() is { } s ? PtFormat.StepState(s, view.State.Value.At) : "running";
         var first = Step()!;
         var mono = first.Kind == ChatRunStepKind.Tool;
 
@@ -115,19 +119,21 @@ public sealed partial class PtAgentFlow
             Attr("data-slot", "flow-step"),
             Attr("data-step-id", stepId),
             Attr("data-kind", first.Kind.ToString().ToLowerInvariant()),
-            Attr("data-status", () => PtFormat.StatusName(Status())),
+            Attr("data-status", Status),
             Attr("aria-pressed", () => Selected() ? "true" : "false"),
-            Attr("aria-label", () => PtFormat.KindName(first.Kind) + " " + first.Name + ", " + PtFormat.StatusName(Status()) +
+            Attr("aria-label", () => PtFormat.KindName(first.Kind) + " " + first.Name + ", " + Status() +
                 (Step() is { } s && s.EndedBy(view.State.Value.At) ? ", " + FlowText.Duration(s.DurationAt(view.State.Value.At)) : "")),
             Class(() => ChipClasses + " " + ChipState(Status(), Selected())),
             OnClick(() => view.Select(view.State.Value.NodeOf(stepId) ?? FlowIds.Other, stepId)),
             Icon(PtFormat.KindIcon(first.Kind), "size-3.5 shrink-0 text-muted-foreground"),
             Span(Class(mono ? "min-w-0 max-w-56 truncate font-mono text-[11px]" : "min-w-0 max-w-56 truncate"), Attr("title", first.Name), first.Name),
             Span(Class("shrink-0 tabular-nums text-muted-foreground"), Text(() => Step() is { } s ? FlowText.Duration(s.DurationAt(view.State.Value.At)) : "")),
-            Swap(() => PtFormat.StatusName(Status()), status => status switch
+            Swap(Status, status => status switch
             {
                 "running" => Icon(BzGlyphs.Loader2, "size-3 shrink-0 animate-spin text-primary motion-reduce:animate-none"),
                 "failed" => Icon(BzGlyphs.AlertCircle, "size-3 shrink-0 text-destructive"),
+                "stopped" => Icon(PtIcons.StopCircle, "size-3 shrink-0 text-muted-foreground"),
+                "rejected" => Icon(PtIcons.Ban, "size-3 shrink-0 text-warning"),
                 _ => Icon(BzGlyphs.Check, "size-3 shrink-0 text-muted-foreground"),
             }));
         view.ChipElements[stepId] = chip;
@@ -226,6 +232,7 @@ public sealed partial class PtAgentFlow
                 SectionTitle("This run"),
                 Div(Class("mt-1 flex flex-col"),
                     Row("Status", () => view.State.Value.Status, "summary-status"),
+                    When(() => view.State.Value.RejectedNodes.Count > 0, () => Row("Not run", () => string.Join(", ", view.State.Value.RejectedNodes.Select(id => TitleOf(blueprint, id))) + " (rejected)", "summary-not-run")),
                     Row("Steps", () => view.State.Value.VisibleSteps.Count.ToString(CultureInfo.InvariantCulture), "summary-steps"),
                     Row("Model calls", () => Calls(ChatRunStepKind.Model).ToString(CultureInfo.InvariantCulture), "summary-model-calls"),
                     Row("Tool calls", () => Calls(ChatRunStepKind.Tool).ToString(CultureInfo.InvariantCulture), "summary-tool-calls"),
@@ -236,6 +243,15 @@ public sealed partial class PtAgentFlow
                         var (i, o) = (ended.Sum(s => s.InputTokens ?? 0), ended.Sum(s => s.OutputTokens ?? 0));
                         return i + o == 0 ? "None reported" : FlowText.Count(i) + " in · " + FlowText.Count(o) + " out";
                     }, "summary-tokens")))),
+            When(() => view.State.Value.RejectedNodes.Count > 0, () => Div(Attr("data-slot", "summary-rejected-note"),
+                Class("flex min-w-0 items-start gap-2 rounded-lg border border-warning/50 bg-warning/5 px-2.5 py-2 text-xs text-pretty"),
+                Icon(PtIcons.Ban, "mt-px size-3.5 shrink-0 text-warning"),
+                Span(Class("min-w-0"), Text(() => "The person rejected the approval, so " +
+                    string.Join(" and ", view.State.Value.RejectedNodes.Select(id => TitleOf(blueprint, id))) + " was not executed.")))),
+            When(() => view.State.Value.Stopped, () => Div(Attr("data-slot", "summary-stopped-note"),
+                Class("flex min-w-0 items-start gap-2 rounded-lg border border-dashed border-muted-foreground/50 bg-muted/40 px-2.5 py-2 text-xs text-pretty"),
+                Icon(PtIcons.StopCircle, "mt-px size-3.5 shrink-0 text-muted-foreground"),
+                Span(Class("min-w-0"), "Stopped by the person. Steps that were running then are marked stopped: they did not finish, and did not fail."))),
             P(Class("text-xs text-pretty text-muted-foreground"), "Select a node or a step to see how it is built and what it did."));
     }
 
@@ -254,7 +270,7 @@ public sealed partial class PtAgentFlow
                 ? Span(Class("hidden"))
                 : new BzBadge
                 {
-                    Variant = state switch { "active" => BadgeVariant.Default, "error" => BadgeVariant.Destructive, "done" => BadgeVariant.Secondary, _ => BadgeVariant.Outline },
+                    Variant = state switch { "active" => BadgeVariant.Default, "error" => BadgeVariant.Destructive, "done" => BadgeVariant.Secondary, "rejected" => BadgeVariant.Warning, _ => BadgeVariant.Outline },
                     Attributes = [Attr("data-slot", "flow-detail-state"), Class("shrink-0")],
                     ChildContent = new Slot(() => StateWords(Node().State, kind)),
                 }.Render());
@@ -287,7 +303,7 @@ public sealed partial class PtAgentFlow
                     () => Node().Calls.Count > 0 || kind is FlowNodeKind.Input or FlowNodeKind.Reply,
                     () => Div(Class("flex min-w-0 flex-col gap-2"),
                         kind == FlowNodeKind.Reply ? ReplyFacts(view) : kind == FlowNodeKind.Input ? Span(Class("text-muted-foreground"), "The run started here.") : Spread(),
-                        Each(() => Node().Calls, c => c.Step.Id, c => CallCard(view, c.Step.Id, c.Role))),
+                        Each(() => Node().Calls, c => FlowView.RunKey(view.State.Value.Run) + "|" + c.Step.Id, c => CallCard(view, c.Step.Id, c.Role))),
                     () => P(Class("text-muted-foreground"), Text(() => view.State.Value.Finished ? "Not reached in this run." : "Not reached yet."))))));
     }
 
@@ -295,7 +311,9 @@ public sealed partial class PtAgentFlow
         Span(Text(() => view.State.Value.Run is { } run && run.FirstTextAt is { } first && first <= view.State.Value.At
             ? "First text after " + FlowText.Duration(first - run.StartedAt) + "."
             : "No text yet.")),
-        Span(Class("text-pretty"), Text(() => view.State.Value.Run is { Error: { Length: > 0 } error } ? "Failed: " + error : view.State.Value.Finished ? "Delivered." : "")));
+        Span(Class("text-pretty"), Text(() => view.State.Value.Run is { Error: { Length: > 0 } error } ? "Failed: " + error
+            : view.State.Value.Stopped ? "Stopped by the person: what had arrived was kept."
+            : view.State.Value.Finished ? "Delivered." : "")));
 
     private static Node Paragraph(string? text) => text is { Length: > 0 } ? P(Class("text-pretty text-muted-foreground"), text) : Span(Class("hidden"));
 
@@ -381,6 +399,8 @@ public sealed partial class PtAgentFlow
     internal static Node CodeSection(string label, Func<string?> code, bool error, string slot)
     {
         var json = PtFormat.IsJson(code());
+        var source = code;
+        code = () => PtFormat.Clip(source());
         return Div(Attr("data-slot", slot), Class("flex min-w-0 flex-col gap-1"),
             Span(Class("text-xs font-medium"), label),
             new BzCodeBlock
@@ -400,7 +420,7 @@ public sealed partial class PtAgentFlow
     private static Node CallCard(FlowView view, string stepId, FlowCallRole role)
     {
         FlowStep? Step() => view.State.Value.Run?.Find(stepId);
-        ChatRunStepStatus Status() => Step() is { } s ? PtFormat.StatusAt(s, view.State.Value.At) : ChatRunStepStatus.Running;
+        string Status() => Step() is { } s ? PtFormat.StepState(s, view.State.Value.At) : "running";
         var first = Step()!;
 
         string Heading() => role switch
@@ -431,24 +451,35 @@ public sealed partial class PtAgentFlow
         return Div(
             Attr("data-slot", "flow-call"),
             Attr("data-step-id", stepId),
-            Attr("data-status", () => PtFormat.StatusName(Status())),
+            Attr("data-status", Status),
             Class(() => "flex min-w-0 flex-col gap-2 rounded-lg border p-3 " + (view.SelectedStep.Value == stepId ? "border-ring" : "border-border")),
             Div(Class("flex min-w-0 items-center gap-2"),
                 Icon(PtFormat.KindIcon(first.Kind), "size-3.5 shrink-0 text-muted-foreground"),
                 Span(Class(role == FlowCallRole.Call ? "min-w-0 flex-1 truncate text-xs font-medium" : "min-w-0 flex-1 truncate font-mono text-xs font-medium"), Heading()),
-                Span(Attr("data-slot", "flow-call-status"), Class(() => Status() == ChatRunStepStatus.Error ? "shrink-0 text-xs font-medium text-destructive" : "shrink-0 text-xs text-muted-foreground"),
-                    Text(() => Status() switch
+                Span(Attr("data-slot", "flow-call-status"),
+                    Class(() => Status() switch
                     {
-                        ChatRunStepStatus.Running => role == FlowCallRole.Approval ? "Waiting" : "Running",
-                        ChatRunStepStatus.Error => first.Kind == ChatRunStepKind.Custom ? "Blocked" : "Failed",
-                        _ => first.Kind == ChatRunStepKind.Custom ? "Passed" : "Done",
-                    }))),
+                        "failed" => "shrink-0 text-xs font-medium text-destructive",
+                        "rejected" => "inline-flex shrink-0 items-center gap-1 text-xs font-medium text-foreground",
+                        _ => "inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground",
+                    }),
+                    Swap(Status, status => status switch
+                    {
+                        "rejected" => Icon(PtIcons.Ban, "size-3 shrink-0 text-warning"),
+                        "stopped" => Icon(PtIcons.StopCircle, "size-3 shrink-0"),
+                        _ => Span(Class("hidden")),
+                    }),
+                    Text(() => PtFormat.StepWords(Status(), first.Kind)))),
             Span(Attr("data-slot", "flow-call-facts"), Class("text-xs tabular-nums text-muted-foreground"), Text(Facts)),
             When(() => Step()?.Input is { Length: > 0 }, () => CodeSection(role == FlowCallRole.Approval ? "Asked" : first.Kind == ChatRunStepKind.Tool ? "Arguments" : "Input",
                 () => Step()?.Input, false, "flow-call-input")),
             When(
                 () => Step() is { } s && s.EndedBy(view.State.Value.At) && s.Output is { Length: > 0 },
-                () => CodeSection(Status() == ChatRunStepStatus.Error ? "Error" : role == FlowCallRole.Approval ? "Answer" : "Output",
-                    () => Step()?.Output, Status() == ChatRunStepStatus.Error, "flow-call-output")));
+                () => CodeSection(Status() == "failed" ? "Error" : role == FlowCallRole.Approval ? "Answer" : "Output",
+                    () => Step()?.Output, Status() == "failed", "flow-call-output")),
+            When(() => Status() == "rejected", () => P(Attr("data-slot", "flow-call-note"), Class("text-xs text-pretty text-muted-foreground"),
+                "The person said no, so the tool did not run.")),
+            When(() => Status() == "stopped", () => P(Attr("data-slot", "flow-call-note"), Class("text-xs text-pretty text-muted-foreground"),
+                first.Kind == ChatRunStepKind.Approval ? "The run ended before the person answered." : "Cut short when the person stopped the run: it did not finish.")));
     }
 }

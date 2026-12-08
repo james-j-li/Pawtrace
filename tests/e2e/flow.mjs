@@ -4,6 +4,10 @@
 // no running animation under reduced motion; on phones (360 and 390 px, touch) the Chat | Flow panes,
 // the status pill, 40px touch targets, the details' bottom sheet, the step strip that scrolls inside
 // itself and no sideways page scrolling; in landscape and on a tablet, the panes and a whole run.
+// And the review fixes: the scenarios stay one press away (quick prompts), a new or picked run is shown
+// live whatever the replay said, Stop reads as stopped (not done, not failed), a rejected approval as a
+// tool that did not run, the replay slider's keys, names that never truncate on a desktop, a phone page
+// exactly as tall as the screen, the chat header's subtitle that hides rather than being cut.
 // Usage (from the repo root, after publishing the site):
 //   node tests/e2e/flow.mjs artifacts/site [screenshots-dir]
 import { join } from 'node:path';
@@ -34,6 +38,7 @@ const touchScope = [
   '[data-slot=debugger-tabs] [role=tab]',
   '[data-slot=workspace-switch] [role=radio]',
   '[data-slot=workspace-status]',
+  '[data-slot=quick-prompts] button',
   'header :is(a, button, [role=radio])',
 ].join(', ');
 // BlaizioNw-owned controls Pawtrace cannot size. None is inside the scope above today; the chat's
@@ -47,6 +52,9 @@ const smallTargets = (page, scope = touchScope) => page.$$eval(scope, (els, skip
   })
   .map((e) => `${e.getAttribute('data-slot') ?? e.tagName.toLowerCase()}[${e.getAttribute('aria-label') ?? e.textContent.trim().slice(0, 20)}] ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`), blaizioOwned);
 const ask = (page, n) => page.click(`[data-slot=chat-suggestions] button >> nth=${n}`);
+const nodeNames = (page) => page.$$eval('[data-slot=flow-node-name]', (els) => els
+  .filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
+  .map((e) => e.textContent));
 
 async function open(viewport, options = {}) {
   const context = await browser.newContext({ viewport, ...options });
@@ -66,7 +74,8 @@ try {
     const { page, context, errors } = await open({ width: 1280, height: 900 });
     check((await status(page)).includes('no run yet'), 'blueprint: status');
     check((await page.$$('[data-slot=flow-node]')).length === 12, 'blueprint: nodes missing');
-    check(await page.getAttribute('[data-slot=flow-canvas]', 'data-layout') === 'horizontal', 'desktop: the spine is not horizontal');
+    check(['horizontal', 'compact'].includes(await page.getAttribute('[data-slot=flow-canvas]', 'data-layout')), 'desktop: the spine does not run left to right');
+    check(await page.$('[data-slot=quick-prompts]') === null, 'quick prompts: shown beside the welcome\'s own suggestions');
 
     await ask(page, 0);
     // Live: the approval waits, the refund tool's node says so.
@@ -103,6 +112,10 @@ try {
     await page.waitForSelector('[data-slot=flow-detail][data-node="sub:Billing specialist"]');
     check(await page.$('[data-slot=flow-call].border-ring') !== null, 'chip: its call is not marked');
 
+    // The scenarios stay one press away once the chat has messages.
+    check((await page.$$('[data-slot=quick-prompts] button')).length === 3, 'quick prompts: not three after the first run');
+    check(await page.$('[data-slot=quick-prompts] button:not([disabled])') !== null, 'quick prompts: disabled after the run');
+
     // Replay: the start shows nothing done, the end everything.
     await page.focus('[data-slot=flow-replay-slider] [data-slot=slider-thumb]');
     await page.keyboard.press('Home');
@@ -115,6 +128,47 @@ try {
     await page.focus('[data-slot=flow-replay-slider] [data-slot=slider-thumb]');
     await page.keyboard.press('End');
     await page.waitForFunction(() => document.querySelector('[data-node="tool:query_orders"]')?.getAttribute('data-state') === 'done', null, { timeout: 10000 });
+
+    // The slider's keys: an arrow moves 1% of the run, PageUp and PageDown 10%, Home and End the ends.
+    const thumb = '[data-slot=flow-replay-slider] [data-slot=slider-thumb]';
+    const now = () => page.getAttribute(thumb, 'aria-valuenow').then(Number);
+    await page.focus(thumb);
+    await page.keyboard.press('End');
+    await page.waitForFunction((t) => document.querySelector(t)?.getAttribute('aria-valuenow') === '100', thumb);
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction((t) => document.querySelector(t)?.getAttribute('aria-valuenow') === '99', thumb).catch(() => {});
+    check(await now() === 99, `slider: ArrowLeft moved to ${await now()} of 100`);
+    await page.keyboard.press('PageDown');
+    await page.waitForFunction((t) => document.querySelector(t)?.getAttribute('aria-valuenow') === '89', thumb).catch(() => {});
+    check(await now() === 89, `slider: PageDown moved to ${await now()} of 100`);
+    for (let i = 0; i < 9; i++) await page.keyboard.press('PageDown');
+    await page.waitForTimeout(200);
+    check(await now() === 0, `slider: ten PageDowns end at ${await now()}`);
+    check(await page.$('[data-slot=agent-flow][data-state=replay]') !== null, 'slider: the flow does not say it replays');
+    await page.keyboard.press('End');
+    await page.waitForSelector('[data-slot=agent-flow][data-state=finished]');
+
+    // A new run while the replay is scrubbed back: it shows live, not as of the old moment.
+    await page.keyboard.press('Home');
+    await page.waitForSelector('[data-slot=flow-replay][data-replaying=true]');
+    await page.click('[data-slot=quick-prompts] [data-scenario=parcel]');
+    await page.waitForFunction(() => document.querySelector('[data-slot=flow-replay-time]')?.textContent === 'Live', null, { timeout: 5000 }).catch(() => {});
+    check(await page.textContent('[data-slot=flow-replay-time]') === 'Live', 'new run while scrubbed: the replay does not follow it live');
+    check(await page.$('[data-slot=flow-replay][data-replaying=true]') === null, 'new run while scrubbed: still replaying');
+    await finished(page);
+    check(/^Done in /.test(await status(page)), `new run while scrubbed: status "${await status(page)}"`);
+    check(await nodeState(page, 'tool:track_shipment') === 'error', 'new run while scrubbed: its failed tool is not shown');
+
+    // Picking the earlier run while this one is scrubbed: the picked run shows whole, as it ended.
+    await page.focus(thumb);
+    await page.keyboard.press('Home');
+    await page.waitForSelector('[data-slot=flow-replay][data-replaying=true]');
+    await page.click('[data-slot=run-summary] >> nth=0');
+    await page.waitForFunction(() => document.querySelector('[data-node="tool:issue_refund"]')?.getAttribute('data-state') === 'done', null, { timeout: 5000 }).catch(() => {});
+    check(await nodeState(page, 'tool:issue_refund') === 'done' && await page.$('[data-slot=flow-replay][data-replaying=true]') === null,
+      'picking a run while scrubbed: it is not shown as it ended');
+    check((await page.$$('[data-slot=flow-step][data-step-id=c2] .font-mono')).length === 1 && (await page.textContent('[data-slot=flow-step][data-step-id=c2]')).includes('query_orders'),
+      'picking a run: a step chip keeps the other run\'s name');
 
     // The waterfall.
     await page.click('[data-tab=waterfall]');
@@ -148,6 +202,79 @@ try {
     await context.close();
   }
 
+  // ---- a rejected approval: the tool did not run ---------------------------------------------------
+  {
+    const { page, context, errors } = await open({ width: 1440, height: 900 });
+    await ask(page, 0);
+    await page.waitForSelector('[data-slot=approval] button', { timeout: 20000 });
+    await page.click('[data-slot=approval] button >> text=Reject');
+    await finished(page);
+    check(/^Done in /.test(await status(page)), `rejected: status "${await status(page)}"`);
+    check(await nodeState(page, 'tool:issue_refund') === 'rejected', `rejected: the refund tool is "${await nodeState(page, 'tool:issue_refund')}"`);
+    check(await nodeCount(page, 'tool:issue_refund') === '0', 'rejected: the refund tool counts a call');
+    check((await page.textContent('[data-node="tool:issue_refund"] [data-slot=flow-asks-first]')).includes('rejected'), 'rejected: the card does not say so');
+    check((await page.textContent('[data-slot=summary-not-run]')).includes('issue_refund'), 'rejected: the summary does not list the tool as not run');
+    check((await page.textContent('[data-slot=summary-rejected-note]')).includes('not executed'), 'rejected: the summary does not say the refund was not executed');
+    check(await page.getAttribute('[data-slot=flow-step][data-kind=approval]', 'data-status') === 'rejected', 'rejected: the approval chip');
+    if (shots) await page.screenshot({ path: join(shots, 'flow-rejected.png') });
+    check(errors.length === 0, `rejected console errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // ---- Stop mid-run (the real waits, so a tool is running when Stop is pressed) --------------------
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(url + 'flow');
+    await page.waitForSelector('[data-slot=flow-node][data-node=agent]');
+    await ask(page, 0);
+    await page.waitForFunction(() => document.querySelector('[data-slot=flow-status-text]')?.textContent === 'Calling query_orders', null, { timeout: 20000 });
+    await page.click('[data-slot=prompt-input-stop]');
+    await finished(page);
+    check(/^Stopped after /.test(await status(page)), `stopped: status "${await status(page)}"`);
+    check(await page.getAttribute('[data-slot=flow-status]', 'data-tone') === 'stopped', 'stopped: tone');
+    check(await nodeState(page, 'reply') === 'stopped', `stopped: Reply is "${await nodeState(page, 'reply')}"`);
+    check(await nodeState(page, 'tool:query_orders') === 'stopped', `stopped: the running tool is "${await nodeState(page, 'tool:query_orders')}"`);
+    check(await page.$('[data-slot=flow-node][data-state=error]') === null, 'stopped: a node shows as failed');
+    check(await page.getAttribute('[data-slot=flow-step][data-step-id=c2]', 'data-status') === 'stopped', 'stopped: the running step\'s chip');
+    check(await page.$('[data-slot=summary-stopped-note]') !== null, 'stopped: no note in the summary');
+    if (shots) await page.screenshot({ path: join(shots, 'flow-stopped.png') });
+    check(errors.length === 0, `stopped console errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // ---- desktops: names never truncate, the flow takes the room, the chat's subtitle --------------
+  {
+    let canvas1440 = 0;
+    for (const width of [1024, 1280, 1440, 1920]) {
+      const { page, context, errors } = await open({ width, height: 1000 });
+      await ask(page, 0);
+      await page.waitForSelector('[data-slot=approval] button', { timeout: 20000 });
+      await page.click('[data-slot=approval] button >> text=Approve');
+      await finished(page);
+      const layout = await page.getAttribute('[data-slot=flow-canvas]', 'data-layout');
+      check(layout !== 'vertical', `${width}px: the flow runs top to bottom`);
+      const cut = await nodeNames(page);
+      check(cut.length === 0, `${width}px: names cut short: ${cut.join(', ')}`);
+      const clipped = await page.$$eval('[data-slot=flow-node] .tabular-nums', (els) => els.filter((e) => {
+        const r = e.getBoundingClientRect(), c = e.closest('[data-slot=flow-node]').getBoundingClientRect();
+        return r.width > 0 && (r.right > c.right - 1 || e.scrollWidth > e.clientWidth + 1);
+      }).map((e) => e.textContent));
+      check(clipped.length === 0, `${width}px: durations clipped: ${clipped.join(', ')}`);
+      const canvas = (await box(page, '[data-slot=flow-canvas]')).width;
+      if (width === 1440) canvas1440 = canvas;
+      if (width === 1920) check(canvas >= canvas1440, `1920px: the canvas (${canvas}px) is narrower than at 1440 (${canvas1440}px)`);
+      const subtitle = await page.$eval('[data-slot=chat-subtitle]', (e) => ({ shown: getComputedStyle(e).display !== 'none', cut: e.scrollWidth > e.clientWidth + 1 }));
+      check(!subtitle.cut, `${width}px: the chat's subtitle is cut short`);
+      if (width === 1024 && shots) await page.screenshot({ path: join(shots, 'flow-1024.png') });
+      check(errors.length === 0, `${width}px console errors: ${errors.join(' | ')}`);
+      await context.close();
+    }
+  }
+
   // ---- phone: the Chat | Flow panes, touch targets, the bottom sheet, the step strip -------------
   for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
     const at = `phone ${viewport.width}`;
@@ -160,6 +287,10 @@ try {
       const small = await smallTargets(page);
       check(small.length === 0, `${at} ${when}: touch targets under 40x40: ${small.join(', ')}`);
     };
+
+    // The page is exactly as tall as the screen: nothing to scroll.
+    const tall = await page.evaluate(() => { window.scrollTo(0, 10); return { over: document.documentElement.scrollHeight - window.innerHeight, y: window.scrollY }; });
+    check(tall.over <= 0 && tall.y === 0, `${at}: the page is taller than the screen (${JSON.stringify(tall)})`);
 
     // The pane switch, the chat first.
     check(await page.getAttribute('[data-slot=agent-workspace]', 'data-layout') === 'panes', `${at}: no pane switch`);
@@ -203,6 +334,14 @@ try {
     await page.waitForFunction(() => /^Done in /.test(document.querySelector('[data-slot=workspace-status-text]')?.textContent ?? ''));
     check(await page.$('[data-slot=workspace-status-live]') === null, `${at}: the pill still pulses after the run`);
     await noOverflow('finished');
+
+    // The other scenarios, one tap away above the prompt box: one row that scrolls inside itself.
+    const prompts = await page.$eval('[data-slot=quick-prompts]', (e) => ({ count: e.querySelectorAll('button').length, height: e.getBoundingClientRect().height, scrolls: e.scrollWidth > e.clientWidth, overflowX: getComputedStyle(e).overflowX }));
+    check(prompts.count === 3 && prompts.height < 70 && (!prompts.scrolls || prompts.overflowX === 'auto'), `${at}: quick prompts (${JSON.stringify(prompts)})`);
+    const [quick, composer2] = await Promise.all([box(page, '[data-slot=quick-prompts]'), box(page, '[data-slot=chat-composer]')]);
+    check(quick.bottom <= composer2.top + 1, `${at}: the quick prompts are not above the prompt box`);
+    await bigEnough('quick prompts');
+    if (shots) await page.screenshot({ path: join(shots, `flow-phone-${viewport.width}-prompts.png`) });
 
     // The flow, finished: the steps in one row that scrolls inside itself.
     await page.tap('[data-slot=workspace-switch] [data-value=flow]');
@@ -279,6 +418,11 @@ try {
     check(overflow <= 0, `${at}: the page scrolls sideways by ${overflow}px`);
     const small = await smallTargets(page);
     check(small.length === 0, `${at}: touch targets under 40x40: ${small.join(', ')}`);
+    // A quick prompt sends its scenario.
+    await page.tap('[data-slot=workspace-switch] [data-value=chat]');
+    await page.tap('[data-slot=quick-prompts] [data-scenario=injection]');
+    await page.waitForFunction(() => /^Blocked by /.test(document.querySelector('[data-slot=workspace-status-text]')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
+    check(/^Blocked by /.test(await page.textContent('[data-slot=workspace-status-text]')), `${at}: the injection quick prompt did not run its scenario`);
     check(errors.length === 0, `${at} console errors: ${errors.join(' | ')}`);
     await context.close();
   }

@@ -66,6 +66,13 @@ public sealed class PtAgentWorkspace : Component
     /// <summary>The flow pane's content: the debugger, with any heading.</summary>
     public Slot? Debugger { get; set; }
 
+    /// <summary>
+    /// A band between the chat's transcript and its prompt box, in both layouts: quick prompts, say.
+    /// Like the status pill, it needs the chat to be a <c>BzChat</c>. Hide it with your own condition
+    /// inside the slot (for example while the chat is empty and shows its own suggestions).
+    /// </summary>
+    public Slot? AbovePrompt { get; set; }
+
     /// <summary>The pane shown on a narrow screen ("chat" or "flow"); optional.</summary>
     public Signal<string>? Pane { get; set; }
 
@@ -74,6 +81,12 @@ public sealed class PtAgentWorkspace : Component
 
     /// <summary>The chat's share of a wide screen, in percent.</summary>
     public double ChatSize { get; set; } = 32;
+
+    /// <summary>
+    /// The widest the chat starts, in CSS pixels (480 by default): on a very wide screen its share
+    /// shrinks below <see cref="ChatSize"/> so the flow gets the room. 0 keeps <see cref="ChatSize"/>.
+    /// </summary>
+    public double ChatMaxWidth { get; set; } = 480;
 
     public string ChatLabel { get; set; } = "Chat";
 
@@ -95,6 +108,8 @@ public sealed class PtAgentWorkspace : Component
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentWorkspace needs a Blueprint.");
         var (runProp, session, chat, debugger, breakpoint, chatSize) = (Run, Session, Chat, Debugger, Breakpoint, ChatSize);
+        var (abovePrompt, chatMaxWidth) = (AbovePrompt, ChatMaxWidth);
+        var viewportWidth = 0d;
         var workspace = new PtWorkspace(Pane ?? new Signal<string>(PtWorkspace.ChatPane));
         Provide(PtWorkspace.Context, workspace);
 
@@ -102,7 +117,8 @@ public sealed class PtAgentWorkspace : Component
         {
             try
             {
-                workspace.Wide.Value = Viewport().Width >= breakpoint;
+                viewportWidth = Viewport().Width;
+                workspace.Wide.Value = viewportWidth >= breakpoint;
             }
             catch (NotSupportedException)
             {
@@ -115,7 +131,7 @@ public sealed class PtAgentWorkspace : Component
 
         // The pill's run and clock: ticking while the run is live or the pill lingers after it.
         var now = new Signal<DateTimeOffset>(DateTimeOffset.UtcNow);
-        var snapshot = new Computed<FlowRun?>(() => (runProp.Value ?? PtRuns.Latest(session)) is { } r ? FlowRun.From(r) : null);
+        var snapshot = new Computed<FlowRun?>(() => PtRuns.Snapshot(runProp.Value, session));
         var state = new Computed<AgentFlowState>(() => AgentFlowState.Compute(blueprint, snapshot.Value, null, now.Value));
         var shows = new Computed<bool>(() => FlowFollow.ShowsStatus(snapshot.Value, now.Value));
         SetInterval(() =>
@@ -127,7 +143,15 @@ public sealed class PtAgentWorkspace : Component
             }
         }, 250);
 
-        Node Split() => Div(Class("flex min-h-0 min-w-0 flex-1"),
+        // The chat's starting share: ChatSize, less on a screen so wide that it would pass ChatMaxWidth.
+        double ChatShare() => chatMaxWidth > 0 && viewportWidth > 0
+            ? Math.Max(20, Math.Min(chatSize, chatMaxWidth / viewportWidth * 100))
+            : chatSize;
+
+        Node Split()
+        {
+            var share = ChatShare();
+            return Div(Class("flex min-h-0 min-w-0 flex-1"),
             new BzResizablePanelGroup
             {
                 Attributes = [Class("min-h-0 flex-1")],
@@ -135,22 +159,25 @@ public sealed class PtAgentWorkspace : Component
                 {
                     new BzResizablePanel
                     {
-                        DefaultSize = chatSize,
-                        MinSize = 24,
+                        DefaultSize = share,
+                        MinSize = 20,
                         MaxSize = 50,
                         Attributes = [Attr("data-slot", "workspace-chat"), Class("flex min-h-0 min-w-0 flex-col")],
-                        ChildContent = chat,
+                        ChildContent = new Slot(() => Div(Class(ChatPaneClasses),
+                            chat is null ? Spread() : chat,
+                            abovePrompt is null ? Spread() : Div(Attr("data-slot", "workspace-above-prompt"), Class("order-1 flex min-w-0 shrink-0 flex-col empty:hidden"), abovePrompt))),
                     },
                     new BzResizableHandle { Handle = ResizableHandleVariant.Line, AriaLabel = "Resize the chat" },
                     new BzResizablePanel
                     {
-                        DefaultSize = 100 - chatSize,
+                        DefaultSize = 100 - share,
                         MinSize = 40,
                         Attributes = [Attr("data-slot", "workspace-flow"), Class(FlowPaneClasses)],
                         ChildContent = debugger,
                     },
                 }),
             });
+        }
 
         Node Panes() => Div(Class("flex min-h-0 min-w-0 flex-1 flex-col"),
             Div(
@@ -173,7 +200,8 @@ public sealed class PtAgentWorkspace : Component
                 Class(() => workspace.Pane.Value == PtWorkspace.ChatPane ? ChatPaneClasses : "hidden"),
                 chat is null ? Spread() : chat,
                 Div(Attr("role", "status"), Class("order-1 flex shrink-0 justify-center px-3 empty:hidden"),
-                    When(() => shows.Value, () => Pill(workspace, state)))),
+                    When(() => shows.Value, () => Pill(workspace, state))),
+                abovePrompt is null ? Spread() : Div(Attr("data-slot", "workspace-above-prompt"), Class("order-1 flex min-w-0 shrink-0 flex-col empty:hidden"), abovePrompt)),
             Div(
                 Attr("data-slot", "workspace-flow"),
                 Attr("data-active", () => workspace.Pane.Value == PtWorkspace.FlowPane ? "true" : null),
@@ -208,6 +236,7 @@ public sealed class PtAgentWorkspace : Component
                 Span(Class("relative inline-flex size-2 rounded-full bg-primary"))),
             "blocked" => PtAgentFlow.Icon(PtIcons.ShieldX, "size-4 shrink-0 text-destructive"),
             "error" => PtAgentFlow.Icon(BzGlyphs.AlertCircle, "size-4 shrink-0 text-destructive"),
+            "stopped" => PtAgentFlow.Icon(PtIcons.StopCircle, "size-4 shrink-0 text-muted-foreground"),
             _ => PtAgentFlow.Icon(BzGlyphs.CircleCheck, "size-4 shrink-0 text-muted-foreground"),
         }),
         Span(Attr("data-slot", "workspace-status-text"), Class("min-w-0 truncate"), Text(() => state.Value.Status)),
