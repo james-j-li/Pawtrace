@@ -31,7 +31,7 @@ public sealed class PtRunInspector : Component
 
     internal const string RowClasses =
         "grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,7rem)_minmax(0,1fr)_3.75rem] items-center gap-3 rounded-md px-2 py-1.5 text-start text-xs outline-none " +
-        "transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 @md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4.5rem]";
+        "transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 @md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4.5rem] pointer-coarse:min-h-10";
 
     protected override Node Build()
     {
@@ -123,7 +123,7 @@ public sealed class PtRunInspector : Component
                     OnClick(() => open.Value = open.Peek() == id ? null : id),
                     Span(Class("flex min-w-0 items-center gap-1.5"), Style("padding-inline-start:" + (depth * 14).ToString(CultureInfo.InvariantCulture) + "px"),
                         PtAgentFlow.Icon(PtFormat.KindIcon(first.Kind), "size-3.5 shrink-0 text-muted-foreground"),
-                        Span(Class(first.Kind == ChatRunStepKind.Tool ? "min-w-0 truncate font-mono text-[11px]" : "min-w-0 truncate"), first.Name)),
+                        Span(Class(first.Kind == ChatRunStepKind.Tool ? "min-w-0 truncate font-mono text-[11px]" : "min-w-0 truncate"), Attr("title", first.Name), first.Name)),
                     Div(Class("relative h-5 min-w-0"),
                         Div(Class("absolute inset-x-0 top-1/2 h-px bg-border")),
                         Div(Attr("data-slot", "waterfall-bar"),

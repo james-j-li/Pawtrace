@@ -18,6 +18,13 @@
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 
+/* The header's height, which the demo page subtracts from the screen's: compact on a short screen (a
+   phone held sideways) so the chat keeps its room. */
+:root { --site-header: 3.5rem; }
+@media (max-height: 30rem) {
+  :root { --site-header: 2.75rem; }
+}
+
 /* The landing page's hero: a soft wash of the primary colour. */
 .hero-glow {
   background:

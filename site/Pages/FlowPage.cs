@@ -8,8 +8,8 @@ namespace Site;
 
 /// <summary>
 /// The demo: the scripted support agent's chat beside the agent debugger, which follows the latest
-/// reply live (or the reply whose run summary was pressed). Side by side in a resizable split on a wide
-/// screen; stacked, chat first, on a narrow one.
+/// reply live (or the reply whose run summary was pressed), in a <see cref="PtAgentWorkspace"/>: side by
+/// side in a resizable split on a wide screen, a "Chat | Flow" pane switch on a narrow one.
 /// </summary>
 public static class FlowPage
 {
@@ -28,10 +28,8 @@ public static class FlowPage
             picked.Value = null;
         });
 
-        var wide = new Signal<bool?>(null);
-        void Measure() => wide.Value = Viewport().Width >= 1024;
-        OnMount(Measure);
-        OnWindow("resize", _ => Measure());
+        // On a narrow screen the chat and the flow are two panes; a run summary's press opens the flow.
+        var pane = new Signal<string>(PtWorkspace.ChatPane);
 
         Node Chat() => new BzChat
         {
@@ -43,15 +41,12 @@ public static class FlowPage
             OnRunOpen = m =>
             {
                 picked.Value = m.Run;
-                if (wide.Peek() == false)
-                {
-                    _ = SiteJs.ScrollTo("debugger");
-                }
+                pane.Value = PtWorkspace.FlowPane;
             },
             Empty = new Slot(() => Div(Class("flex max-w-sm flex-col items-center gap-2"),
                 Span(Class("flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"), new BzIcon { Icon = BzGlyphs.Sparkles, Attributes = [Class("size-5")] }),
                 P(Class("text-sm font-medium"), "Support agent"),
-                P(Class("text-sm text-pretty text-muted-foreground"), "A scripted agent, no model behind it. Pick a question and watch the flow on the right: guardrails, the model, tools, a hand-off and an approval."))),
+                P(Class("text-sm text-pretty text-muted-foreground"), "A scripted agent, no model behind it. Pick a question, then follow it under Flow: guardrails, the model, tools, a hand-off and an approval."))),
             Header = new Slot(() => new Content[]
             {
                 new BzIcon { Icon = BzGlyphs.Sparkles, Attributes = [Class("size-4 text-muted-foreground")] },
@@ -81,37 +76,16 @@ public static class FlowPage
                 Run = new Prop<ChatRun?>(() => picked.Value),
             });
 
-        return Main(Id("main"), Attr("data-page", "flow"), Class("flex min-h-0 min-w-0 flex-1 flex-col"),
-            Each(() => new[] { wide.Value }, w => w?.ToString() ?? "unknown", w => w switch
+        // The page fills the screen under the header (whose height is --site-header, see site.css); the
+        // workspace's panes scroll, the page does not.
+        return Main(Id("main"), Attr("data-page", "flow"), Class("flex h-[calc(100dvh-var(--site-header))] min-h-0 min-w-0 flex-col overflow-hidden"),
+            new PtAgentWorkspace
             {
-                true => Div(Class("flex h-[calc(100dvh-3.5rem)] min-h-0 min-w-0"),
-                    new BzResizablePanelGroup
-                    {
-                        Attributes = [Class("min-h-0 flex-1")],
-                        ChildContent = new Slot(() => new Content[]
-                        {
-                            new BzResizablePanel
-                            {
-                                DefaultSize = 32,
-                                MinSize = 24,
-                                MaxSize = 50,
-                                Attributes = [Class("flex min-h-0 min-w-0 flex-col")],
-                                ChildContent = new Slot(() => Chat()),
-                            },
-                            new BzResizableHandle { Handle = ResizableHandleVariant.Line, AriaLabel = "Resize the chat" },
-                            new BzResizablePanel
-                            {
-                                DefaultSize = 68,
-                                MinSize = 40,
-                                Attributes = [Class("min-h-0 min-w-0 overflow-y-auto")],
-                                ChildContent = new Slot(() => Div(Class("p-4 sm:p-6"), Debugger())),
-                            },
-                        }),
-                    }),
-                false => Div(Class("flex min-w-0 flex-col"),
-                    Div(Class("flex h-[34rem] max-h-[78dvh] min-h-0 flex-col border-b border-border"), Chat()),
-                    Div(Class("min-w-0 px-3 py-5 sm:px-6"), Debugger())),
-                _ => Div(Class("flex-1")),
-            }));
+                Blueprint = SupportAgent.Blueprint,
+                Session = session,
+                Pane = pane,
+                Chat = new Slot(() => Chat()),
+                Debugger = new Slot(() => Div(Class("px-3 py-4 sm:p-6"), Debugger())),
+            });
     }
 }

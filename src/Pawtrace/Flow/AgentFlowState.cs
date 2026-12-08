@@ -244,6 +244,28 @@ public sealed class AgentFlowState
         }
     }
 
+    /// <summary>
+    /// The kind of <see cref="Status"/>, for its icon: "blueprint" (no run), "active", "waiting" (an
+    /// approval is open), "done", "blocked" (a guardrail stopped it) or "error".
+    /// </summary>
+    public string Tone
+    {
+        get
+        {
+            if (Run is null)
+            {
+                return "blueprint";
+            }
+
+            if (!Finished)
+            {
+                return CurrentStep?.Kind == ChatRunStepKind.Approval ? "waiting" : "active";
+            }
+
+            return Run.Error is { Length: > 0 } ? "error" : BlockedBy is not null ? "blocked" : "done";
+        }
+    }
+
     /// <summary>Where the agent is, in words: "Calling query_orders", "Waiting for approval", "Done in 4.6 s".</summary>
     public string Status
     {

@@ -33,6 +33,9 @@ public sealed class PtAgentDebugger : Component
 
     internal const string RootClasses = "pt-agent-debugger flex min-w-0 flex-col gap-3";
 
+    // A touch screen's tabs are at least 40px tall.
+    internal const string TriggerClasses = "pointer-coarse:min-h-10 pointer-coarse:px-3";
+
     protected override Node Build()
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentDebugger needs a Blueprint.");
@@ -50,19 +53,19 @@ public sealed class PtAgentDebugger : Component
                     new BzTabsList
                     {
                         AriaLabel = "Debugger views",
-                        Attributes = [Attr("data-slot", "debugger-tabs")],
+                        Attributes = [Attr("data-slot", "debugger-tabs"), Class("max-sm:w-full pointer-coarse:h-auto")],
                         ChildContent = new Slot(() => new Content[]
                         {
                             new BzTabsTrigger
                             {
                                 Value = "flow",
-                                Attributes = [Attr("data-tab", "flow")],
+                                Attributes = [Attr("data-tab", "flow"), Class(TriggerClasses)],
                                 ChildContent = new Slot(() => new Content[] { PtAgentFlow.Icon(PtIcons.Flow, "size-4"), "Flow" }),
                             },
                             new BzTabsTrigger
                             {
                                 Value = "waterfall",
-                                Attributes = [Attr("data-tab", "waterfall")],
+                                Attributes = [Attr("data-tab", "waterfall"), Class(TriggerClasses)],
                                 ChildContent = new Slot(() => new Content[] { PtAgentFlow.Icon(PtIcons.Timeline, "size-4"), "Waterfall" }),
                             },
                         }),

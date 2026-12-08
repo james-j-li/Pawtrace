@@ -42,17 +42,23 @@ public sealed partial class PtAgentFlow
             Each(() => (IReadOnlyList<FlowLayoutGroup>?)view.Layout.Value?.Groups ?? Array.Empty<FlowLayoutGroup>(), g => g.Id + "|" + g.Box, g => GroupFrame(g)),
             Each(() => (IReadOnlyList<FlowLayoutNode>?)view.Layout.Value?.Nodes ?? Array.Empty<FlowLayoutNode>(), n => n.Id, n => NodeCard(view, n.Id, n.Kind)));
 
-        if (!view.FixedWidth)
+        var hidden = true;
+        OnResize(canvas, rect =>
         {
-            OnResize(canvas, rect =>
+            var width = Math.Floor(rect.Width);
+            if (!view.FixedWidth && width > 0 && Math.Abs(width - view.Width.Peek()) >= 1)
             {
-                var width = Math.Floor(rect.Width);
-                if (width > 0 && Math.Abs(width - view.Width.Peek()) >= 1)
-                {
-                    view.Width.Value = width;
-                }
-            });
-        }
+                view.Width.Value = width;
+            }
+
+            // Back in view (its pane was hidden): catch up with the node the agent is in.
+            if (hidden && width > 0)
+            {
+                view.Shown();
+            }
+
+            hidden = width <= 0;
+        });
 
         return canvas;
     }
@@ -150,7 +156,7 @@ public sealed partial class PtAgentFlow
             _ => ToolLike(view, info, id, Node, HasRun),
         };
 
-        return Button(
+        var card = Button(
             Attr("type", "button"),
             Attr("data-slot", "flow-node"),
             Attr("data-node", id),
@@ -165,6 +171,8 @@ public sealed partial class PtAgentFlow
                 : "display:none"),
             OnClick(() => view.Select(view.Selected.Peek() == id ? null : id)),
             body);
+        view.NodeElements[id] = card;
+        return card;
     }
 
     internal static string StateWords(FlowState state, FlowNodeKind kind) => state switch
@@ -312,9 +320,11 @@ public sealed partial class PtAgentFlow
             Div(Class("flex min-w-0 items-center gap-2"),
                 Icon(PtIcons.Robot, "size-4 shrink-0 text-muted-foreground"),
                 Span(Class("min-w-0 flex-1 truncate font-medium"), Attr("title", info.Title), info.Title),
-                CountBadge(node),
                 StateMark(node, hasRun)),
-            Div(Class("truncate text-xs text-muted-foreground"), info.Subtitle),
+            // The count on the second line, so it never cuts the name short.
+            Div(Class("flex min-w-0 items-center gap-1.5"),
+                Span(Class("min-w-0 flex-1 truncate text-xs text-muted-foreground"), Attr("title", info.Subtitle), info.Subtitle),
+                CountBadge(node)),
             Ul(Class("mt-1.5 flex min-w-0 flex-col gap-0.5"), Attr("aria-label", "Its tools"),
                 Spread(tools.Select(t => (Content)SubTool(view, info.Title, t)).ToArray())));
     }
