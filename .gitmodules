@@ -1,0 +1,4 @@
+[submodule "external/blaizio-netwasm"]
+	path = external/blaizio-netwasm
+	url = https://github.com/james-j-li/blaizio-netwasm
+	branch = claude/charming-dirac-nf3ecn

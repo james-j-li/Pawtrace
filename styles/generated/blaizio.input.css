@@ -1,0 +1,180 @@
+/*
+  Tailwind input for BlaizioNw.Ui's stylesheet. The output (src/BlaizioNw.Ui/wwwroot/blaizio.css) is
+  plain CSS and committed: apps link it (NetWasm.UI does that from the package) and need no Tailwind.
+
+  What it holds, in cascade order:
+    1. theme      - Tailwind's design scale, plus the colour/radius tokens mapped onto Blaizio's
+                    CSS variables (--background, --primary, --radius ...). An app restyles every
+                    component by setting those variables; nothing else.
+    2. tokens     - Blaizio's default "Nova" palette, light and dark.
+    3. components - Blaizio's shared baseline and the "ember" style (the look per component).
+    4. utilities  - the utility classes the components carry in their own markup.
+  Not included: Tailwind's preflight. A library must not reset the host app's page; the few
+  element defaults the components rely on are restated per component.
+*/
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+
+@import "../../external/blaizio-netwasm/upstream/styles/blaizio.css";
+@import "../../external/blaizio-netwasm/styles/generated/tokens.css";
+/* Opt-in colour presets (a preset-* class on <html>); without one, the Nova tokens above. */
+@import "../../external/blaizio-netwasm/styles/preset-calm.css";
+/* The scheduler's timeline under these themes (its --tl-* tokens). */
+@import "../../external/blaizio-netwasm/styles/scheduler.css";
+@import "../../external/blaizio-netwasm/styles/generated/shared.css" layer(components);
+@import "../../external/blaizio-netwasm/styles/generated/style-ember.css" layer(components);
+@import "../../external/blaizio-netwasm/styles/theme-map.css";
+
+/* Only the classes the ported components use: scanned from their sources. */
+@source "../../external/blaizio-netwasm/src/BlaizioNw.Ui/**/*.cs";
+@source "../../external/blaizio-netwasm/src/BlaizioNw.Ui/**/*.nwui";
+@source "../../external/blaizio-netwasm/src/BlaizioNw.Base/**/*.cs";
+
+
+
+/* The element defaults preflight would have given the components' own elements. */
+@layer base {
+  [data-slot] {
+    box-sizing: border-box;
+    border: 0 solid var(--color-border);
+  }
+  button[data-slot] {
+    font: inherit;
+    color: inherit;
+    background: none;
+    margin: 0;
+    cursor: pointer;
+  }
+  /* Form controls that are a part, or sit inside one (a stepper's field and buttons, an OTP or
+     tags input, a caption <select>): preflight's reset, so they take the page's font and colour
+     and draw only the borders and padding their own classes give. The number field's parts carry
+     no data-slot upstream, so its group is named. */
+  :is(input, textarea, select)[data-slot],
+  :is([data-slot], [data-bz-input-number-group]) :is(input, textarea, select, button) {
+    box-sizing: border-box;
+    font: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--color-border);
+    background-color: transparent;
+  }
+  [data-slot] :where(h1, h2, h3, h4, p) {
+    margin: 0;
+    font: inherit;
+  }
+}
+
+/* More preflight defaults, for the display families' own elements (lists, links, pre, fieldset,
+   table, img). */
+@layer base {
+  :where(ul, ol)[data-slot] {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  a[data-slot] {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  :where(pre, p, fieldset, figure)[data-slot] {
+    margin: 0;
+  }
+  fieldset[data-slot] {
+    padding: 0;
+    min-width: 0;
+  }
+  legend[data-slot] {
+    padding: 0;
+  }
+  table[data-slot] {
+    border-collapse: collapse;
+    text-indent: 0;
+    border-color: inherit;
+  }
+  :where(img, svg)[data-slot] {
+    display: block;
+    max-width: 100%;
+  }
+  :where(pre, code, kbd)[data-slot] {
+    font-family: var(--font-mono, ui-monospace, monospace);
+  }
+}
+
+/* Touch targets. Controls drawn smaller than 24px get a larger invisible press area (WCAG 2.5.8), the
+   way the checkbox, switch and radio already do upstream (after:-inset-*): a transparent ::after that
+   belongs to the control, so a press on it is a press on the control. Nothing moves or changes size,
+   except where marks sit too close for that on a touch screen (carousel dots, the table of contents'
+   marks), which then space out. Text-sized triggers grow only up and down, so neighbours never overlap. */
+@layer components {
+  :where(.bz-breadcrumb-link, [data-slot="collapsible-trigger"], [data-slot="hover-card-trigger"],
+    a.bz-badge, [data-slot="color-saved-add"], .bz-trace-collapsible-trigger,
+    .bz-carousel-dot, .bz-input-tags-chip-remove, .bz-combobox-chip-remove, .bz-tree-checkbox,
+    :is(a, button):has(> .bz-trace-line), [data-slot="toc"][data-variant="marks"] .bz-toc-link) {
+    position: relative;
+  }
+  /* A trace line made a link or a button: lines are 4px apart at most, so 4px each way. */
+  :where(:is(a, button):has(> .bz-trace-line))::after {
+    content: "";
+    position: absolute;
+    inset: -0.25rem 0;
+  }
+  @media (pointer: coarse) {
+    :where([data-slot="toc"][data-variant="marks"] .bz-toc-link)::after {
+      content: "";
+      position: absolute;
+      inset: -0.5625rem 0;
+    }
+  }
+  :where(.bz-breadcrumb-link, [data-slot="collapsible-trigger"], [data-slot="hover-card-trigger"],
+    a.bz-badge, [data-slot="color-saved-add"], .bz-trace-collapsible-trigger)::after {
+    content: "";
+    position: absolute;
+    inset: -0.375rem 0;
+  }
+  /* 8px dots: 16 x 28 each with the desktop's 8px gap, 26 x 28 with the 18px gap a touch screen gets,
+     edge to edge with no overlap. */
+  :where(.bz-carousel-dot)::after {
+    content: "";
+    position: absolute;
+    inset: -0.625rem -0.25rem;
+  }
+  @media (pointer: coarse) {
+    :where(.bz-carousel-dot)::after { inset-inline: -0.5625rem; }
+  }
+  :where(.bz-input-tags-chip-remove, .bz-combobox-chip-remove)::after {
+    content: "";
+    position: absolute;
+    inset: -0.3125rem;
+  }
+  /* Thumbs are already absolutely placed on their track. */
+  :where(.bz-tree-checkbox, .bz-slider-thumb, .bz-color-slider-thumb, .bz-color-area-thumb,
+    [data-bz-color-area-thumb])::after {
+    content: "";
+    position: absolute;
+    inset: -0.375rem;
+  }
+  :where(.bz-color-gradient-thumb)::after {
+    content: "";
+    position: absolute;
+    inset: -0.5rem;
+  }
+}
+
+/* The carousel's dots and the table of contents' 8px marks space out on a touch screen (their gaps
+   are utilities, so they are overridden here).
+   A badge clips its text to an ellipsis (overflow-hidden, a utility, so this has to sit in that layer
+   and outrank it): clip with a margin lets the press area out, and nothing else. */
+@layer utilities {
+  @media (pointer: coarse) {
+    .bz-carousel-dots.bz-carousel-dots { gap: 1.125rem; }
+    .bz-toc[data-slot="toc"][data-variant="marks"] { gap: 1.125rem; }
+  }
+  a.bz-badge {
+    overflow: clip;
+    overflow-clip-margin: 0.375rem;
+  }
+}

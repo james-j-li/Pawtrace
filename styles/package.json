@@ -1,0 +1,18 @@
+{
+  "name": "pawtrace-styles",
+  "private": true,
+  "description": "Compiles Pawtrace's Tailwind classes: src/Pawtrace/wwwroot/pawtrace.css (only what BlaizioNw's blaizio.css lacks) and site/wwwroot/site.tw.css (BlaizioNw's sheet, Pawtrace's and the site's classes in one build). The outputs are committed, so apps need no Node.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "tailwindcss": "^4.1.0",
+    "tw-animate-css": "^1.3.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@tailwindcss/oxide"
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <Authors>Pawtrace contributors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/james-j-li/pawtrace</RepositoryUrl>
+    <PackageProjectUrl>https://james-j-li.github.io/pawtrace/</PackageProjectUrl>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!--
+    Where BlaizioNw comes from. The chat run model Pawtrace reads (ChatRun, ChatRunStep, approvals,
+    views) is not in the BlaizioNw preview on NuGet yet (0.1.0-preview.1), so by default the projects
+    reference BlaizioNw's source in the external/blaizio-netwasm submodule. Once a BlaizioNw preview
+    with the chat core is on NuGet, set the default to false (and the version in
+    Directory.Packages.props): the same projects then use PackageReferences. Override per build with
+    -p:UseBlaizioSource=false.
+  -->
+  <PropertyGroup>
+    <UseBlaizioSource Condition="'$(UseBlaizioSource)' == ''">true</UseBlaizioSource>
+    <BlaizioSource>$(MSBuildThisFileDirectory)external/blaizio-netwasm/src/</BlaizioSource>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,11 @@
+/*
+  The demo site's stylesheet (site/wwwroot/site.tw.css): BlaizioNw's whole library sheet, Pawtrace's
+  classes and the site's, compiled together so every utility is in Tailwind's own order (the reason is
+  in BlaizioNw's styles/site.input.css). generated/blaizio.input.css is BlaizioNw's styles/input.css with
+  its paths pointed into the submodule (build.mjs).
+*/
+@import "./generated/blaizio.input.css";
+@import "./pawtrace.components.css";
+
+@source "../src/Pawtrace/**/*.cs";
+@source "../site/**/*.cs";

@@ -1,0 +1,42 @@
+/*
+  Pawtrace's own rules: the motion of the live flow view. Colours are the theme's variables only.
+  Everything that moves stops under prefers-reduced-motion.
+*/
+@layer components {
+  /* The node the agent is in: a soft ring that breathes outward. */
+  .pt-pulse {
+    position: relative;
+  }
+  .pt-pulse::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 35%, transparent);
+    animation: pt-pulse 1.8s ease-out infinite;
+  }
+
+  /* The edge into the active node: a dashed stroke that flows toward it. */
+  .pt-edge-flow {
+    stroke-dasharray: 5 5;
+    animation: pt-dash 0.9s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pt-pulse::after,
+    .pt-edge-flow {
+      animation: none;
+    }
+  }
+}
+
+@keyframes pt-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 35%, transparent); }
+  70% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--primary) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 0%, transparent); }
+}
+
+@keyframes pt-dash {
+  to { stroke-dashoffset: -10; }
+}

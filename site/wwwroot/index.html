@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="/" />
+  <title>Pawtrace - see what your AI agent is doing</title>
+  <meta name="description" content="Pawtrace: a C# UI kit for agent-powered apps on NetWasm.UI. A live agent flow view with replay and a run inspector, on the BlaizioNw components." />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <!-- site.tw.css is BlaizioNw's sheet, Pawtrace's and the site's utilities in one build (styles/site.input.css). -->
+  <link rel="stylesheet" href="site.tw.css" />
+  <link rel="stylesheet" href="site.css" />
+  <!-- The theme and colour preset before first paint: the stored choice, else the system's. "nova" is
+       the default and has no class. No backslashes in this script: the publish step turns them into slashes. -->
+  <script>
+    try {
+      const t = localStorage.getItem("blaizio-theme");
+      const dark = t === "dark" || ((!t || t === "system") && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", dark);
+      const p = localStorage.getItem("blaizio-preset");
+      if (p && p !== "nova" && /^[a-z0-9-]+$/.test(p)) document.documentElement.classList.add("preset-" + p);
+    } catch {}
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

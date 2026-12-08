@@ -1,0 +1,25 @@
+/* The site's element defaults. Components are styled by blaizio.css and pawtrace.css, the layout by
+   site.tw.css. Colours are the theme's variables. */
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    background: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2, h3 { line-height: 1.15; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+/* The landing page's hero: a soft wash of the primary colour. */
+.hero-glow {
+  background:
+    radial-gradient(56rem 26rem at 50% -10rem, color-mix(in oklab, var(--primary) 16%, transparent), transparent 70%);
+}

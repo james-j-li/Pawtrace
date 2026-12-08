@@ -1,0 +1,543 @@
+// The flow's fixed, layered layout, computed in C# (no measuring, no dragging): a spine
+// Input -> input guardrails -> agent -> output guardrails -> Reply, and the tools, sub-agents and data
+// sources in a grid under the agent, each linked to it. Wide: the spine runs left to right. Narrow (a
+// phone, or a narrow pane): it runs top to bottom, the grid under the agent and the agent's edge to the
+// output checks around it on the left. Pure, so it is unit-tested (no overlaps, fits the width, no edge
+// through a node).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+namespace Pawtrace;
+
+/// <summary>A rectangle on the canvas, in CSS pixels.</summary>
+public readonly record struct FlowBox(double X, double Y, double Width, double Height)
+{
+    public double Right => X + Width;
+
+    public double Bottom => Y + Height;
+
+    public double CenterX => X + Width / 2;
+
+    public double CenterY => Y + Height / 2;
+
+    /// <summary>The boxes share some area (touching edges do not count).</summary>
+    public bool Overlaps(FlowBox other) =>
+        X < other.Right - 0.01 && other.X < Right - 0.01 && Y < other.Bottom - 0.01 && other.Y < Bottom - 0.01;
+
+    /// <summary>The point is strictly inside, at least <paramref name="inset"/> from every side.</summary>
+    public bool Contains(double x, double y, double inset = 0) =>
+        x > X + inset && x < Right - inset && y > Y + inset && y < Bottom - inset;
+}
+
+/// <summary>A node's place on the canvas.</summary>
+public sealed record FlowLayoutNode(string Id, FlowNodeKind Kind, FlowBox Box);
+
+/// <summary>The frame around a stage's guardrails ("Input guardrails").</summary>
+public sealed record FlowLayoutGroup(string Id, string Label, FlowBox Box);
+
+/// <summary>
+/// A link between two nodes. <see cref="To"/> is the node it leads into: the edge into the node the
+/// agent is in is the one drawn active. <see cref="Points"/> trace the path (curves sampled) for checks.
+/// </summary>
+public sealed record FlowLayoutEdge(string From, string To, string Path, IReadOnlyList<(double X, double Y)> Points)
+{
+    /// <summary>A small open chevron at the end of the edge, pointing along its last stretch.</summary>
+    public string ArrowPath
+    {
+        get
+        {
+            var tip = Points[Points.Count - 1];
+            var back = Points[Points.Count - 2];
+            var (dx, dy) = (tip.X - back.X, tip.Y - back.Y);
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            if (length < 0.001)
+            {
+                return "";
+            }
+
+            (dx, dy) = (dx / length, dy / length);
+            const double along = 5.5, across = 4;
+            string P(double x, double y) => Math.Round(x, 1).ToString("0.#", CultureInfo.InvariantCulture) + " " + Math.Round(y, 1).ToString("0.#", CultureInfo.InvariantCulture);
+            return "M" + P(tip.X - dx * along - dy * across, tip.Y - dy * along + dx * across) + "L" + P(tip.X, tip.Y) + "L" + P(tip.X - dx * along + dy * across, tip.Y - dy * along - dx * across);
+        }
+    }
+}
+
+/// <summary>The canvas: its size, the nodes, the guardrail frames and the edges.</summary>
+public sealed class FlowLayout
+{
+    // Sizes, in CSS pixels. The node cards are drawn with fixed heights and clamped text to match.
+    internal const double Pad = 16;
+    internal const double TerminalWidth = 84, TerminalHeight = 44;
+    internal const double GuardHeight = 64, GuardGap = 12, GroupLabel = 26, GroupPad = 8;
+    internal const double AgentHeight = 176;
+    internal const double ToolHeight = 84, SubAgentHead = 64, SubAgentRow = 26;
+    internal const double CardGap = 16, BusGap = 28;
+    private const double MinGroup = 140, MaxGroup = 196, MinAgent = 200, MaxAgent = 300, MinGap = 24, MaxGap = 56, MinTerminal = 92, MaxTerminal = 104;
+    private const double MinCard = 150, MaxCard = 220, PhoneCard = 168, Gutter = 16;
+
+    private FlowLayout(double width, double height, bool vertical, IReadOnlyList<FlowLayoutNode> nodes, IReadOnlyList<FlowLayoutGroup> groups, IReadOnlyList<FlowLayoutEdge> edges)
+    {
+        Width = width;
+        Height = height;
+        Vertical = vertical;
+        Nodes = nodes;
+        Groups = groups;
+        Edges = edges;
+    }
+
+    public double Width { get; }
+
+    public double Height { get; }
+
+    /// <summary>The spine runs top to bottom (a narrow canvas).</summary>
+    public bool Vertical { get; }
+
+    public IReadOnlyList<FlowLayoutNode> Nodes { get; }
+
+    public IReadOnlyList<FlowLayoutGroup> Groups { get; }
+
+    public IReadOnlyList<FlowLayoutEdge> Edges { get; }
+
+    /// <summary>The node with this id, or null.</summary>
+    public FlowLayoutNode? Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
+
+    /// <summary>The narrowest canvas the left-to-right layout fits; narrower ones run top to bottom.</summary>
+    public static double MinHorizontalWidth(AgentBlueprint blueprint)
+    {
+        var (inputs, outputs) = Stages(blueprint);
+        var groups = (inputs.Count > 0 ? 1 : 0) + (outputs.Count > 0 ? 1 : 0);
+        var columns = 3 + groups;
+        return 2 * Pad + 2 * MinTerminal + groups * MinGroup + MinAgent + (columns - 1) * MinGap;
+    }
+
+    /// <summary>The height a sub-agent's card needs for its tools.</summary>
+    public static double SubAgentHeight(AgentBlueprint agent) => SubAgentHead + Math.Max(1, agent.Tools.Count) * SubAgentRow + 10;
+
+    /// <summary>
+    /// Lays out <paramref name="blueprint"/> on a canvas <paramref name="width"/> wide. The grid also
+    /// gets a generic approval node and an "Other" node when the run needs them.
+    /// </summary>
+    public static FlowLayout Compute(AgentBlueprint blueprint, double width, bool withApproval = false, bool withOther = false)
+    {
+        if (blueprint is null)
+        {
+            throw new ArgumentNullException(nameof(blueprint));
+        }
+
+        width = Math.Max(280, width);
+        return width >= MinHorizontalWidth(blueprint)
+            ? Horizontal(blueprint, width, withApproval, withOther)
+            : VerticalLayout(blueprint, width, withApproval, withOther);
+    }
+
+    private static (List<AgentGuardrail> Inputs, List<AgentGuardrail> Outputs) Stages(AgentBlueprint blueprint)
+    {
+        var inputs = new List<AgentGuardrail>();
+        var outputs = new List<AgentGuardrail>();
+        foreach (var guardrail in blueprint.Guardrails)
+        {
+            // Tool-stage checks sit with the input checks: they run before a tool acts.
+            (guardrail.Stage == GuardrailStage.Output ? outputs : inputs).Add(guardrail);
+        }
+
+        return (inputs, outputs);
+    }
+
+    // The grid's items, in order: tools, sub-agents, data sources, then the extras.
+    private static List<(string Id, FlowNodeKind Kind, double Height)> GridItems(AgentBlueprint blueprint, bool withApproval, bool withOther)
+    {
+        var items = new List<(string, FlowNodeKind, double)>();
+        foreach (var tool in blueprint.Tools)
+        {
+            items.Add((FlowIds.Tool(tool.Name), FlowNodeKind.Tool, ToolHeight));
+        }
+
+        foreach (var agent in blueprint.SubAgents)
+        {
+            items.Add((FlowIds.SubAgent(agent.Name), FlowNodeKind.SubAgent, SubAgentHeight(agent)));
+        }
+
+        foreach (var source in blueprint.DataSources)
+        {
+            items.Add((FlowIds.DataSource(source.Name), FlowNodeKind.DataSource, ToolHeight));
+        }
+
+        if (withApproval)
+        {
+            items.Add((FlowIds.Approval, FlowNodeKind.Approval, ToolHeight));
+        }
+
+        if (withOther)
+        {
+            items.Add((FlowIds.Other, FlowNodeKind.Other, ToolHeight));
+        }
+
+        return items;
+    }
+
+    // ---- left to right --------------------------------------------------------------------------
+
+    private static FlowLayout Horizontal(AgentBlueprint blueprint, double width, bool withApproval, bool withOther)
+    {
+        var (inputs, outputs) = Stages(blueprint);
+        var groups = (inputs.Count > 0 ? 1 : 0) + (outputs.Count > 0 ? 1 : 0);
+        var gaps = 2 + groups;
+
+        // Share the room past the minimum: the frames first (their names are longest), the ends, the agent, then the gaps.
+        var spare = width - MinHorizontalWidth(blueprint);
+        double Take(double max, int count)
+        {
+            var take = Math.Min(spare, max * count);
+            spare -= take;
+            return count == 0 ? 0 : take / count;
+        }
+
+        var groupWidth = MinGroup + Take(MaxGroup - MinGroup, groups);
+        var terminal = MinTerminal + Take(MaxTerminal - MinTerminal, 2);
+        var agentWidth = MinAgent + Take(MaxAgent - MinAgent, 1);
+        var gap = MinGap + Take(MaxGap - MinGap, gaps);
+        var spineWidth = 2 * terminal + groups * groupWidth + agentWidth + gaps * gap;
+        var x = Math.Floor((width - spineWidth) / 2);
+
+        double GroupHeight(int count) => count == 0 ? 0 : GroupLabel + count * GuardHeight + (count - 1) * GuardGap + GroupPad;
+        var rowHeight = Math.Max(AgentHeight, Math.Max(GroupHeight(inputs.Count), GroupHeight(outputs.Count)));
+        var centerY = Pad + rowHeight / 2;
+
+        var nodes = new List<FlowLayoutNode>();
+        var frames = new List<FlowLayoutGroup>();
+        var edges = new List<FlowLayoutEdge>();
+
+        var input = new FlowBox(x, centerY - TerminalHeight / 2, terminal, TerminalHeight);
+        nodes.Add(new FlowLayoutNode(FlowIds.Input, FlowNodeKind.Input, input));
+        x = input.Right + gap;
+
+        // The previous node on the spine: its id and the point an edge leaves it from.
+        var (prevId, prevX, prevY) = (FlowIds.Input, input.Right, centerY);
+
+        void Stage(List<AgentGuardrail> guardrails, string groupId, string label)
+        {
+            if (guardrails.Count == 0)
+            {
+                return;
+            }
+
+            var height = GroupHeight(guardrails.Count);
+            var frame = new FlowBox(x, centerY - height / 2, groupWidth, height);
+            frames.Add(new FlowLayoutGroup(groupId, label, frame));
+            var y = frame.Y + GroupLabel;
+            FlowBox? previous = null;
+            foreach (var guardrail in guardrails)
+            {
+                var id = FlowIds.Guardrail(guardrail.Name);
+                var box = new FlowBox(frame.X + GroupPad, y, groupWidth - 2 * GroupPad, GuardHeight);
+                nodes.Add(new FlowLayoutNode(id, FlowNodeKind.Guardrail, box));
+                if (previous is { } p)
+                {
+                    edges.Add(Line(prevId, id, (p.CenterX, p.Bottom), (box.CenterX, box.Y)));
+                }
+                else
+                {
+                    edges.Add(Curve(prevId, id, (prevX, prevY), (box.X, box.CenterY), horizontal: true));
+                }
+
+                (prevId, prevX, prevY) = (id, box.Right, box.CenterY);
+                previous = box;
+                y = box.Bottom + GuardGap;
+            }
+
+            x = frame.Right + gap;
+        }
+
+        Stage(inputs, "group:input", "Input guardrails");
+
+        var agent = new FlowBox(x, centerY - AgentHeight / 2, agentWidth, AgentHeight);
+        nodes.Add(new FlowLayoutNode(FlowIds.Agent, FlowNodeKind.Agent, agent));
+        edges.Add(Curve(prevId, FlowIds.Agent, (prevX, prevY), (agent.X, agent.CenterY), horizontal: true));
+        (prevId, prevX, prevY) = (FlowIds.Agent, agent.Right, centerY);
+        x = agent.Right + gap;
+
+        Stage(outputs, "group:output", "Output guardrails");
+
+        var reply = new FlowBox(x, centerY - TerminalHeight / 2, terminal, TerminalHeight);
+        nodes.Add(new FlowLayoutNode(FlowIds.Reply, FlowNodeKind.Reply, reply));
+        edges.Add(Curve(prevId, FlowIds.Reply, (prevX, prevY), (reply.X, reply.CenterY), horizontal: true));
+
+        // The grid under the agent.
+        var height = Grid(GridItems(blueprint, withApproval, withOther), agent, Pad, width - Pad, Pad + rowHeight + BusGap * 2, nodes, edges, MinCard);
+        return new FlowLayout(width, Math.Max(Pad + rowHeight + Pad, height + Pad), false, nodes, frames, edges);
+    }
+
+    // ---- top to bottom --------------------------------------------------------------------------
+
+    private static FlowLayout VerticalLayout(AgentBlueprint blueprint, double width, bool withApproval, bool withOther)
+    {
+        var (inputs, outputs) = Stages(blueprint);
+        var items = GridItems(blueprint, withApproval, withOther);
+        const double pad = 12, gap = 28;
+
+        // The column, with a gutter on the left for the agent's edge around the grid.
+        var left = pad + (items.Count > 0 ? Gutter : 0);
+        var right = width - pad;
+        var column = right - left;
+        var centerX = left + column / 2;
+
+        var nodes = new List<FlowLayoutNode>();
+        var frames = new List<FlowLayoutGroup>();
+        var edges = new List<FlowLayoutEdge>();
+
+        var terminalWidth = Math.Min(160, column);
+        var input = new FlowBox(Math.Floor(centerX - terminalWidth / 2), pad, terminalWidth, TerminalHeight);
+        nodes.Add(new FlowLayoutNode(FlowIds.Input, FlowNodeKind.Input, input));
+        var y = input.Bottom + gap;
+        var (prevId, prevX, prevY) = (FlowIds.Input, input.CenterX, input.Bottom);
+
+        void Stage(List<AgentGuardrail> guardrails, string groupId, string label)
+        {
+            if (guardrails.Count == 0)
+            {
+                return;
+            }
+
+            var height = GroupLabel + guardrails.Count * GuardHeight + (guardrails.Count - 1) * GuardGap + GroupPad;
+            var frame = new FlowBox(left, y, column, height);
+            frames.Add(new FlowLayoutGroup(groupId, label, frame));
+            var top = frame.Y + GroupLabel;
+            foreach (var guardrail in guardrails)
+            {
+                var id = FlowIds.Guardrail(guardrail.Name);
+                var box = new FlowBox(frame.X + GroupPad, top, column - 2 * GroupPad, GuardHeight);
+                nodes.Add(new FlowLayoutNode(id, FlowNodeKind.Guardrail, box));
+                edges.Add(Line(prevId, id, (prevX, prevY), (box.CenterX, box.Y)));
+                (prevId, prevX, prevY) = (id, box.CenterX, box.Bottom);
+                top = box.Bottom + GuardGap;
+            }
+
+            y = frame.Bottom + gap;
+        }
+
+        Stage(inputs, "group:input", "Input guardrails");
+
+        var agent = new FlowBox(left, y, column, AgentHeight);
+        nodes.Add(new FlowLayoutNode(FlowIds.Agent, FlowNodeKind.Agent, agent));
+        edges.Add(Line(prevId, FlowIds.Agent, (prevX, prevY), (agent.CenterX, agent.Y)));
+        y = agent.Bottom + BusGap * 2;
+
+        if (items.Count > 0)
+        {
+            y = Grid(items, agent, left, right, y, nodes, edges, PhoneCard) + gap;
+        }
+
+        // From the agent on, around the grid on the left when there is one.
+        (prevId, prevX, prevY) = (FlowIds.Agent, agent.CenterX, agent.Bottom);
+        var around = items.Count > 0;
+
+        void Next(string id, FlowBox box)
+        {
+            if (around && prevId == FlowIds.Agent)
+            {
+                var gutterX = pad + Gutter / 2;
+                edges.Add(Orthogonal(prevId, id, new[]
+                {
+                    (agent.X, agent.CenterY), (gutterX, agent.CenterY), (gutterX, box.CenterY), (box.X, box.CenterY),
+                }));
+            }
+            else
+            {
+                edges.Add(Line(prevId, id, (prevX, prevY), (box.CenterX, box.Y)));
+            }
+
+            (prevId, prevX, prevY) = (id, box.CenterX, box.Bottom);
+        }
+
+        if (outputs.Count > 0)
+        {
+            var height = GroupLabel + outputs.Count * GuardHeight + (outputs.Count - 1) * GuardGap + GroupPad;
+            var frame = new FlowBox(left, y, column, height);
+            frames.Add(new FlowLayoutGroup("group:output", "Output guardrails", frame));
+            var top = frame.Y + GroupLabel;
+            foreach (var guardrail in outputs)
+            {
+                var id = FlowIds.Guardrail(guardrail.Name);
+                var box = new FlowBox(frame.X + GroupPad, top, column - 2 * GroupPad, GuardHeight);
+                nodes.Add(new FlowLayoutNode(id, FlowNodeKind.Guardrail, box));
+                Next(id, box);
+                top = box.Bottom + GuardGap;
+            }
+
+            y = frame.Bottom + gap;
+        }
+
+        var reply = new FlowBox(Math.Floor(centerX - terminalWidth / 2), y, terminalWidth, TerminalHeight);
+        nodes.Add(new FlowLayoutNode(FlowIds.Reply, FlowNodeKind.Reply, reply));
+        if (around && prevId == FlowIds.Agent)
+        {
+            // Straight down the gutter, then in at the reply's left side.
+            var gutterX = pad + Gutter / 2;
+            edges.Add(Orthogonal(prevId, FlowIds.Reply, new[]
+            {
+                (agent.X, agent.CenterY), (gutterX, agent.CenterY), (gutterX, reply.CenterY), (reply.X, reply.CenterY),
+            }));
+        }
+        else
+        {
+            edges.Add(Line(prevId, FlowIds.Reply, (prevX, prevY), (reply.CenterX, reply.Y)));
+        }
+
+        return new FlowLayout(width, reply.Bottom + pad, true, nodes, frames, edges);
+    }
+
+    // ---- the grid -------------------------------------------------------------------------------
+
+    // Lays the items out in rows between left and right from top; each gets an edge from the agent's
+    // bottom: down to a bus above its row, along it, and down into the card. Rows past the first are
+    // reached through the gutter between two columns nearest the agent, so no edge crosses a card.
+    // Returns the bottom of the last row.
+    private static double Grid(List<(string Id, FlowNodeKind Kind, double Height)> items, FlowBox agent, double left, double right, double top,
+        List<FlowLayoutNode> nodes, List<FlowLayoutEdge> edges, double minCard)
+    {
+        if (items.Count == 0)
+        {
+            return agent.Bottom;
+        }
+
+        var room = right - left;
+        var columns = Math.Max(1, Math.Min(Math.Min(items.Count, 5), (int)Math.Floor((room + CardGap) / (minCard + CardGap))));
+        var card = Math.Min(MaxCard, Math.Floor((room - (columns - 1) * CardGap) / columns));
+        var gridWidth = columns * card + (columns - 1) * CardGap;
+        var x0 = left + Math.Floor((room - gridWidth) / 2);
+
+        // The gutter the trunk takes to rows below the first: the one nearest the agent's centre
+        // (between two columns, or beside the grid when there is one column).
+        var gutters = new List<double>();
+        for (var c = 1; c < columns; c++)
+        {
+            gutters.Add(x0 + c * (card + CardGap) - CardGap / 2);
+        }
+
+        if (gutters.Count == 0)
+        {
+            gutters.Add(x0 - CardGap / 2);
+        }
+
+        var trunk = gutters.OrderBy(g => Math.Abs(g - agent.CenterX)).First();
+        var start = (agent.CenterX, agent.Bottom);
+        var y = top;
+        var firstBus = top - BusGap;
+        for (var i = 0; i < items.Count; i += columns)
+        {
+            var row = items.Skip(i).Take(columns).ToList();
+            var rowHeight = row.Max(r => r.Height);
+            var bus = y - BusGap;
+
+            // A short last row is centred.
+            var rowWidth = row.Count * card + (row.Count - 1) * CardGap;
+            var rx = x0 + Math.Floor((gridWidth - rowWidth) / 2);
+            for (var c = 0; c < row.Count; c++)
+            {
+                var box = new FlowBox(rx + c * (card + CardGap), y, card, row[c].Height);
+                nodes.Add(new FlowLayoutNode(row[c].Id, row[c].Kind, box));
+                var points = i == 0
+                    ? new[] { start, (start.CenterX, bus), (box.CenterX, bus), (box.CenterX, box.Y) }
+                    : new[] { start, (start.CenterX, firstBus), (trunk, firstBus), (trunk, bus), (box.CenterX, bus), (box.CenterX, box.Y) };
+                edges.Add(Orthogonal(FlowIds.Agent, row[c].Id, points));
+            }
+
+            y += rowHeight + BusGap * 2;
+        }
+
+        return y - BusGap * 2;
+    }
+
+    // ---- paths ----------------------------------------------------------------------------------
+
+    private static string N(double v) => Math.Round(v, 1).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static FlowLayoutEdge Line(string from, string to, (double X, double Y) a, (double X, double Y) b) =>
+        Math.Abs(a.X - b.X) < 0.5
+            ? new FlowLayoutEdge(from, to, "M" + N(a.X) + " " + N(a.Y) + "V" + N(b.Y), new[] { a, b })
+            : Curve(from, to, a, b, horizontal: false);
+
+    // A smooth S from a to b, leaving and arriving along the axis (horizontal or vertical).
+    private static FlowLayoutEdge Curve(string from, string to, (double X, double Y) a, (double X, double Y) b, bool horizontal)
+    {
+        if (horizontal && Math.Abs(a.Y - b.Y) < 0.5)
+        {
+            return new FlowLayoutEdge(from, to, "M" + N(a.X) + " " + N(a.Y) + "H" + N(b.X), new[] { a, b });
+        }
+
+        var (c1, c2) = horizontal
+            ? ((a.X + (b.X - a.X) / 2, a.Y), (a.X + (b.X - a.X) / 2, b.Y))
+            : ((a.X, a.Y + (b.Y - a.Y) / 2), (b.X, a.Y + (b.Y - a.Y) / 2));
+        var path = "M" + N(a.X) + " " + N(a.Y) + "C" + N(c1.Item1) + " " + N(c1.Item2) + " " + N(c2.Item1) + " " + N(c2.Item2) + " " + N(b.X) + " " + N(b.Y);
+        var points = new List<(double, double)>();
+        for (var i = 0; i <= 16; i++)
+        {
+            var t = i / 16d;
+            var u = 1 - t;
+            points.Add((
+                u * u * u * a.X + 3 * u * u * t * c1.Item1 + 3 * u * t * t * c2.Item1 + t * t * t * b.X,
+                u * u * u * a.Y + 3 * u * u * t * c1.Item2 + 3 * u * t * t * c2.Item2 + t * t * t * b.Y));
+        }
+
+        return new FlowLayoutEdge(from, to, path, points);
+    }
+
+    // Straight segments through the points, with rounded corners.
+    private static FlowLayoutEdge Orthogonal(string from, string to, IReadOnlyList<(double X, double Y)> raw)
+    {
+        // Drop repeated and collinear points.
+        var points = new List<(double X, double Y)>();
+        foreach (var p in raw)
+        {
+            if (points.Count > 0 && Math.Abs(points[points.Count - 1].X - p.X) < 0.5 && Math.Abs(points[points.Count - 1].Y - p.Y) < 0.5)
+            {
+                continue;
+            }
+
+            if (points.Count >= 2)
+            {
+                var (a, b) = (points[points.Count - 2], points[points.Count - 1]);
+                if ((Math.Abs(a.X - b.X) < 0.5 && Math.Abs(b.X - p.X) < 0.5) || (Math.Abs(a.Y - b.Y) < 0.5 && Math.Abs(b.Y - p.Y) < 0.5))
+                {
+                    points[points.Count - 1] = p;
+                    continue;
+                }
+            }
+
+            points.Add(p);
+        }
+
+        const double radius = 8;
+        var sb = new StringBuilder("M" + N(points[0].X) + " " + N(points[0].Y));
+        for (var i = 1; i < points.Count; i++)
+        {
+            var p = points[i];
+            if (i == points.Count - 1)
+            {
+                sb.Append("L" + N(p.X) + " " + N(p.Y));
+                break;
+            }
+
+            var prev = points[i - 1];
+            var next = points[i + 1];
+            var r = Math.Min(radius, Math.Min(Distance(prev, p) / 2, Distance(p, next) / 2));
+            var (inX, inY) = Toward(p, prev, r);
+            var (outX, outY) = Toward(p, next, r);
+            sb.Append("L" + N(inX) + " " + N(inY) + "Q" + N(p.X) + " " + N(p.Y) + " " + N(outX) + " " + N(outY));
+        }
+
+        return new FlowLayoutEdge(from, to, sb.ToString(), points);
+
+        static double Distance((double X, double Y) a, (double X, double Y) b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
+
+        static (double, double) Toward((double X, double Y) from, (double X, double Y) to, double r)
+        {
+            var d = Distance(from, to);
+            return d < 0.01 ? from : (from.X + (to.X - from.X) / d * r, from.Y + (to.Y - from.Y) / d * r);
+        }
+    }
+}
