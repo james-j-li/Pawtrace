@@ -77,7 +77,7 @@ public sealed class FlowLayout
     internal const double ToolHeight = 84, SubAgentHead = 64, SubAgentRow = 26;
     internal const double CardGap = 16, BusGap = 28;
     private const double MinGroup = 140, MaxGroup = 196, MinAgent = 200, MaxAgent = 300, MinGap = 24, MaxGap = 56, MinTerminal = 92, MaxTerminal = 104;
-    private const double MinCard = 150, MaxCard = 220, PhoneCard = 140, Gutter = 16;
+    private const double MinCard = 150, MaxCard = 220, PhoneCard = 168, Gutter = 16;
 
     private FlowLayout(double width, double height, bool vertical, IReadOnlyList<FlowLayoutNode> nodes, IReadOnlyList<FlowLayoutGroup> groups, IReadOnlyList<FlowLayoutEdge> edges)
     {

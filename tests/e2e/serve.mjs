@@ -35,7 +35,9 @@ export function playwright() {
 
 // Collects failures; the script exits non-zero when there is one.
 export function checker() {
-  const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
-  const check = (cond, msg) => { if (!cond) fail(msg); };
+  let passed = 0, failed = 0;
+  const fail = (msg) => { failed++; console.error('FAIL', msg); process.exitCode = 1; };
+  const check = (cond, msg) => { if (cond) passed++; else fail(msg); };
+  process.on('exit', () => console.log(`${passed} checks passed, ${failed} failed`));
   return { fail, check };
 }
