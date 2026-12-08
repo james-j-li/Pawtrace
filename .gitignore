@@ -1,0 +1,8 @@
+bin/
+obj/
+node_modules
+TestResults/
+*.user
+.vs/
+artifacts/
+bench/grid/dist/
