@@ -3,6 +3,8 @@ using NetWasm.UI;
 using NetWasm.UI.Reactive;
 using Pawtrace;
 using Pawtrace.AgUi;
+using Pawtrace.Data;
+using Pawtrace.Views;
 using static NetWasm.UI.Html;
 
 namespace Site;
@@ -39,7 +41,7 @@ public static class FlowPage
 
         if (agent.Length == 0)
         {
-            return Page(Workspace(SupportAgent.Blueprint, SupportAgent.Responder(SiteJs.Query("fast") == "1"), null));
+            return Page(Workspace(SupportAgent.Blueprint, SupportAgent.Responder(SiteJs.Query("fast") == "1"), null, Support));
         }
 
         // Live: load the agent's blueprint, then show the workspace on it; or say what to fix.
@@ -79,12 +81,32 @@ public static class FlowPage
                 Span("Connecting to " + LiveAgent.Host(url ?? agent) + "…"))),
             When(() => state.Value == Live.Failed, () => Failure(url ?? agent, () => error.Value, () => _ = Connect())),
             When(() => state.Value == Live.Ready, () => Workspace(blueprint!,
-                AgUiResponder.Create(http, url + "/agent", new AgUiOptions { Blueprint = blueprint }), url)));
+                AgUiResponder.Create(http, url + "/agent", new AgUiOptions
+                {
+                    Blueprint = blueprint,
+                    ViewTools = PawtraceViewTools.Default,
+                    DataSource = new HttpChatDataSource(http, url + "/datasets"),
+                }),
+                url,
+                Support with { DataSource = new HttpChatDataSource(http, url + "/datasets") })));
     }
 
+    private static readonly DemoSetup Support = new(
+        "Ask the support agent",
+        SupportAgent.Suggestions,
+        SupportAgent.Scenarios,
+        "A scripted agent, no model behind it. Pick a question, then follow it under Flow: guardrails, the model, tools, a hand-off and an approval.");
+
     // The chat and the debugger on one agent: the scripted one (live is null) or the one at live.
-    private static Node Workspace(AgentBlueprint blueprint, ChatResponder responder, string? live)
+    internal static Node Workspace(AgentBlueprint blueprint, ChatResponder responder, string? live, DemoSetup setup)
     {
+        ChatViews? views = null;
+        if (setup.DataSource is not null)
+        {
+            views = new ChatViews();
+            PawtraceViews.Register(views, setup.DataSource);
+        }
+
         var session = new ChatSession(responder);
         var mode = live is null ? "scripted demo" : "live: " + LiveAgent.Host(live);
 
@@ -103,9 +125,10 @@ public static class FlowPage
         Node Chat() => new BzChat
         {
             Session = session,
-            Suggestions = SupportAgent.Suggestions,
+            Suggestions = setup.Suggestions,
             AllowAttachments = false,
-            Placeholder = "Ask the support agent",
+            Placeholder = setup.Placeholder,
+            Views = views,
             UsageDetail = ChatUsageDetail.Full,
             OnRunOpen = m =>
             {
@@ -116,7 +139,7 @@ public static class FlowPage
                 Span(Class("flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"), new BzIcon { Icon = BzGlyphs.Sparkles, Attributes = [Class("size-5")] }),
                 P(Class("text-sm font-medium"), blueprint.Name),
                 P(Class("text-sm text-pretty text-muted-foreground"), live is null
-                    ? "A scripted agent, no model behind it. Pick a question, then follow it under Flow: guardrails, the model, tools, a hand-off and an approval."
+                    ? setup.EmptyText
                     : $"The agent at {LiveAgent.Host(live)}, over AG-UI. Pick a question, then follow it under Flow."))),
             // The subtitle shows only where it fits whole (a narrow chat pane hides it, never cuts it).
             Header = new Slot(() => new Content[]
@@ -145,7 +168,7 @@ public static class FlowPage
             Attr("aria-label", "Try a scenario"),
             Class("quick-prompts mx-auto flex w-full max-w-3xl min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain px-3 pb-2 sm:flex-wrap sm:overflow-visible"),
             Span(Class("shrink-0 text-xs text-muted-foreground"), "Try"),
-            Spread(SupportAgent.Scenarios.Select(s => (Content)new BzButton
+            Spread(setup.Scenarios.Select(s => (Content)new BzButton
             {
                 Variant = ButtonVariant.Outline,
                 Size = ButtonSize.Xs,
@@ -165,13 +188,14 @@ public static class FlowPage
                 Div(Class("flex min-w-0 items-baseline justify-between gap-3"),
                     H1(Class("text-base font-semibold"), "Agent debugger"),
                     Span(Class("truncate text-xs text-muted-foreground"), Text(() => picked.Value is not null ? "Showing a picked reply" : "Following the latest reply"))),
-                LiveAgent.Bar(live),
-                P(Attr("data-slot", "demo-note"), Class("text-xs text-pretty text-muted-foreground"),
-                    live is null
-                        ? "This demo is scripted and runs entirely in your browser, with no model behind it. "
-                        : $"Connected over AG-UI to {live}/agent; the flow is drawn from {live}/blueprint. ",
-                    Link("/how-it-works", Attr("id", "demo-how-it-works"), Class("font-medium text-foreground underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"),
-                        "How it connects to your agent"))),
+                setup.Intro is { } intro ? (Content)intro() : Spread(
+                    LiveAgent.Bar(live),
+                    P(Attr("data-slot", "demo-note"), Class("text-xs text-pretty text-muted-foreground"),
+                        live is null
+                            ? "This demo is scripted and runs entirely in your browser, with no model behind it. "
+                            : $"Connected over AG-UI to {live}/agent; the flow is drawn from {live}/blueprint. ",
+                        Link("/how-it-works", Attr("id", "demo-how-it-works"), Class("font-medium text-foreground underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"),
+                            "How it connects to your agent")))),
             new PtAgentDebugger
             {
                 Blueprint = blueprint,
@@ -230,4 +254,18 @@ public static class FlowPage
                         ChildContent = new Slot(() => "Use the scripted demo"),
                     }),
                 LiveAgent.Form(agent, open: true)));
+}
+
+/// <summary>What a demo page puts around the shared workspace: its prompts, its datasets and its intro.</summary>
+internal sealed record DemoSetup(
+    string Placeholder,
+    IReadOnlyList<string> Suggestions,
+    (string Key, string Label, string Prompt)[] Scenarios,
+    string EmptyText)
+{
+    /// <summary>Where views find their datasets; set, the chat draws chart, table, stats and timeline views.</summary>
+    public IChatDataSource? DataSource { get; init; }
+
+    /// <summary>What goes above the debugger instead of the live-agent bar and the note.</summary>
+    public Func<Node>? Intro { get; init; }
 }

@@ -38,7 +38,7 @@ internal static class PtChartBody
                     Model = PlotModelFor(spec, data, x, ys, unit, expanded),
                     Legend = ys.Count > 1 || expanded,
                     AriaLabel = title,
-                    Attributes = [Class("min-h-0 flex-1")],
+                    Attributes = [Class("bz-plot min-h-0 flex-1")],
                 });
         }
 

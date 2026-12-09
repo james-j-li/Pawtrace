@@ -20,6 +20,7 @@ public sealed class SiteHeader : Component
                 Logo(),
                 Nav(Class("ms-0.5 flex min-w-0 items-center gap-0.5 text-sm whitespace-nowrap sm:ms-4 sm:gap-1"), Attr("aria-label", "Main"),
                     NavItem("/flow", "Demo", "Demo"),
+                    NavItem("/data", "Ask your data", "Data"),
                     NavItem("/how-it-works", "How it works", "Guide")),
                 Div(Class("ms-auto flex items-center gap-1.5 sm:gap-2"),
                     new BzPresetSwitcher

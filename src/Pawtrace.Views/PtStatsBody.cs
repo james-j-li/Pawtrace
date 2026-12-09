@@ -46,7 +46,12 @@ internal static class PtStatsBody
                         delta != 0 ? new BzIcon { Icon = delta > 0 ? PtViewIcons.TrendUp : PtViewIcons.TrendDown, Attributes = [Class("size-3.5")] }.Render() : Spread(),
                         (delta > 0 ? "+" : delta < 0 ? "−" : "") + Math.Abs(delta).ToString("P1", CultureInfo.InvariantCulture).Replace(" ", "")),
                     s.DeltaLabel is { Length: > 0 } against ? Span(Class("truncate text-muted-foreground"), against) : Spread())
-                : Spread());
+                : s.DeltaLabel is { Length: > 0 } note
+                    // No change, only a note: a dot in the tone's colour when it has one.
+                    ? Div(Attr("data-slot", "pt-stat-note"), Class("flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"),
+                        tone != ViewTone.Neutral ? Span(Attr("aria-hidden", "true"), Class("size-1.5 shrink-0 rounded-full " + DotClass(tone))) : Spread(),
+                        Span(Class("truncate"), note))
+                    : Spread());
     }
 
     internal static string Value(StatItem s) =>
@@ -62,6 +67,14 @@ internal static class PtStatsBody
 
     internal static ViewTone ToneOf(StatItem s) =>
         s.Tone ?? (s.Delta is { } d ? d > 0 ? ViewTone.Positive : d < 0 ? ViewTone.Negative : ViewTone.Neutral : ViewTone.Neutral);
+
+    private static string DotClass(ViewTone tone) => tone switch
+    {
+        ViewTone.Positive => "bg-success",
+        ViewTone.Negative => "bg-destructive",
+        ViewTone.Warning => "bg-warning",
+        _ => "bg-info",
+    };
 
     internal static string ToneClasses(ViewTone tone) => tone switch
     {
