@@ -2,8 +2,8 @@
 // configured, so the sample, its tests and CI run with no key. It reads the conversation as a real
 // model would (the person's latest message, the tool results so far) and answers with the next tool
 // call or the final text, with token usage. It plays the demo's scenarios: a refund (with the Billing
-// specialist and an approval), a parcel whose carrier API fails, and a help-centre search for anything
-// else. Agent Framework does the rest for real: it runs the tools, asks for the approval and streams
+// specialist and an approval), a parcel whose carrier API fails, a revenue question answered with a
+// chart and a table (Pawtrace's view tools), and a help-centre search for anything else. Agent Framework does the rest for real: it runs the tools, asks for the approval and streams
 // it all over AG-UI.
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
@@ -142,6 +142,19 @@ public sealed class ScriptedChatClient(TimeSpan delay) : IChatClient
             return Result("issue_refund").Contains("re_5512", StringComparison.Ordinal)
                 ? Say("I'm sorry the mugs arrived damaged. Done: refund re_5512 of $42.00 is on its way to the card ending 4242 and should arrive in 3 to 5 business days. You don't need to send the mugs back.", 2010, 64)
                 : Say("Understood, I haven't refunded anything. If you change your mind, just ask.", 2010, 22);
+        }
+
+        // A data question: a stacked bar chart of revenue by region and a table of the largest orders, by
+        // dataset id (the rows stay on the server and in the browser).
+        if (lower.Contains("revenue") || lower.Contains("chart") || lower.Contains("sales"))
+        {
+            return !Done("show_chart") ? Call("show_chart", 1460, 74,
+                    ("title", "Revenue by region, 2026"), ("dataset", SampleData.Revenue), ("x", "month"), ("y", new[] { "north", "south", "west" }),
+                    ("kind", "bar"), ("stacked", true))
+                : !Done("show_table") ? Call("show_table", 1620, 66,
+                    ("title", "Largest orders"), ("dataset", SampleData.Orders), ("columns", new[] { "id", "date", "region", "customer", "total", "status" }),
+                    ("sort", new Dictionary<string, object?> { ["column"] = "total", ["descending"] = true }))
+                : Say("Revenue grew in every region this year, the West fastest. The chart stacks the three regions by month; the table lists the largest orders.", 1810, 46);
         }
 
         if (lower.Contains("parcel") || lower.Contains("where is") || lower.Contains("track"))

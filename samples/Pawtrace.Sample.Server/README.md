@@ -8,6 +8,8 @@ The demo's "Support agent" for real: an ASP.NET Core app with a
 | --- | --- |
 | `POST /agent` | The agent over AG-UI (`MapAGUIServer`): send a `RunAgentInput`, get server-sent events back. |
 | `GET /blueprint` | The agent's blueprint as JSON (`AgentBlueprint.ToJson()`), built from the same tools, guardrails and sub-agent as the agent, so the names always match. |
+| `GET /datasets` | The ids of the datasets the view tools can draw from (`revenue`, `orders`). |
+| `GET /datasets/{id}` | One dataset as typed-column JSON (`ChatDatasetJson`); 404 when unknown. `HttpChatDataSource` in Pawtrace.AgUi reads it. |
 | `GET /health` | `{"status": "ok", "agent": ..., "provider": ..., "model": ...}` |
 
 What the agent has:
@@ -17,6 +19,12 @@ What the agent has:
   `ApprovalRequiredAIFunction` so the person approves it first. They return canned data.
 - **A sub-agent**, the Billing specialist (its own tools `get_invoice` and `calculate_refund`), called
   as the tool `billing_specialist` (`AIAgent.AsAIFunction`).
+- **View tools** (`ViewTools.cs`): `show_chart`, `show_table`, `show_stats` and `show_timeline` from
+  `PawtraceViewTools`, offered as `AIFunction`s with their JSON Schemas. On the server each call is
+  checked against the datasets (`SampleData.cs`) and returns either "Shown to the person: ..." or the
+  problems, so a model can correct itself. The client draws the view from the same arguments
+  (`AgUiOptions.ViewTools` and `DataSource = new HttpChatDataSource(http, baseUrl + "/datasets")`);
+  see [docs/views.md](../../docs/views.md).
 - **Guardrails** as Agent Framework run middleware (`Guardrails.cs`): a PII filter and a
   prompt-injection check on the person's message, a policy check on the reply. Each check streams a
   `pawtrace.guardrail` CUSTOM event at its start and end; the middleware also forwards every model
@@ -34,7 +42,7 @@ curl http://localhost:5179/health
 
 With no configuration it runs the **scripted model**: a deterministic `IChatClient`
 (`ScriptedChatClient.cs`) that reads the conversation and answers with the tool calls and text of the
-demo's scenarios (a refund with an approval, a parcel whose carrier API fails, a help-centre search;
+demo's scenarios (revenue by region as a chart and a table, a refund with an approval, a parcel whose carrier API fails, a help-centre search;
 an injection attempt is blocked by the guardrail before any model). No key, no network: this is what
 the tests and CI run. Everything else is real Agent Framework: it invokes the tools, asks for the
 approval, runs the sub-agent and streams AG-UI. `Scripted:DelayMs` (default 120) sets its pause per

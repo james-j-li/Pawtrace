@@ -45,8 +45,22 @@
 
   /* The details' bottom sheet, closing: NetWasm.UI keeps a closing surface until every animation in
      it has finished, and the code blocks' scroll-driven fades never do, so the sheet would stay. */
-  .pt-detail-sheet[data-state="closed"] * {
+  .pt-detail-sheet[data-state="closed"] *,
+  .pt-view-dialog[data-state="closed"] *,
+  .pt-view-sheet[data-state="closed"] * {
     animation: none !important;
+  }
+
+  /* A chart in a view card on a touch screen: a vertical swipe scrolls the chat (the large view zooms and
+     pans). The dialog's corner close button is a 44px target. */
+  @media (pointer: coarse) {
+    [data-slot="pt-view-body"] .bz-plot-stage {
+      touch-action: pan-y;
+    }
+    .pt-view-dialog .bz-dialog-close {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
   }
 
   /* The replay slider while there is nothing to replay (a run is live): a muted track and thumb. */
@@ -99,4 +113,23 @@
 
 @keyframes pt-dash {
   to { stroke-dashoffset: -10; }
+}
+
+/* A Pawtrace view card inside BlaizioNw's BzChatView (BzChat draws every view in one): the card has its
+   own title bar, Copy data and Expand, so BzChatView's frame, bar and fixed-height body step aside.
+   Unlayered, so it wins over the body's utility classes. */
+[data-slot="chat-view"]:has(> [data-slot="chat-view-body"] [data-slot="pt-view"]) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+[data-slot="chat-view"]:has(> [data-slot="chat-view-body"] [data-slot="pt-view"]) [data-slot="chat-view-bar"] {
+  display: none;
+}
+[data-slot="chat-view"]:has(> [data-slot="chat-view-body"] [data-slot="pt-view"]) > [data-slot="chat-view-body"] {
+  display: block;
+  height: auto;
+  padding: 0;
+  overflow: visible;
 }

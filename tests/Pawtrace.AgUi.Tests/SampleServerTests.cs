@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Pawtrace.Data;
 using Pawtrace.Sample.Server;
+using Pawtrace.Views;
 
 namespace Pawtrace.AgUi.Tests;
 
@@ -89,13 +91,58 @@ public class SampleServerTests(SampleServerFixture server) : IClassFixture<Sampl
         var (_, blueprint, _, _) = await Connect();
 
         Assert.Equal("Support agent", blueprint.Name);
-        Assert.Equal(["lookup_customer", "query_orders", "track_shipment", "search_help_center", "issue_refund"], blueprint.Tools.Select(t => t.Name));
+        Assert.Equal(["lookup_customer", "query_orders", "track_shipment", "search_help_center", "issue_refund", "show_chart", "show_table", "show_stats", "show_timeline"], blueprint.Tools.Select(t => t.Name));
         Assert.True(blueprint.FindTool("issue_refund")!.RequiresApproval);
         Assert.Contains("\"order_id\"", blueprint.FindTool("issue_refund")!.ParametersJson);
         Assert.Equal(["PII filter", "Prompt-injection check", "Policy and tone check"], blueprint.Guardrails.Select(g => g.Name));
         var billing = Assert.Single(blueprint.SubAgents);
         Assert.Equal(("Billing specialist", "billing_specialist"), (billing.Name, billing.ToolName));
         Assert.Equal(["get_invoice", "calculate_refund"], billing.Tools.Select(t => t.Name));
+    }
+
+    [Fact]
+    public async Task A_data_prompt_answers_with_a_chart_and_a_table_from_the_datasets_endpoint()
+    {
+        using var http = new HttpClient();
+        var blueprint = await AgUiBlueprint.LoadAsync(http, server.BaseUrl + "/blueprint");
+        var options = new AgUiOptions
+        {
+            Blueprint = blueprint,
+            ViewTools = PawtraceViewTools.Default,
+            DataSource = new HttpChatDataSource(http, server.BaseUrl + "/datasets"),
+        };
+        var session = new ChatSession(AgUiResponder.Create(http, server.BaseUrl + "/agent", options));
+
+        await session.SendAsync("Show me revenue by region this year").WaitAsync(TimeSpan.FromSeconds(20));
+
+        var reply = session.Messages.Peek()[1];
+        Assert.Equal(ChatMessageState.Done, reply.State.Peek());
+        Assert.Contains("West fastest", reply.Content);
+        var views = reply.Parts.Peek().OfType<ViewPart>().ToList();
+        Assert.Equal([ViewKinds.Chart, ViewKinds.Table], views.Select(v => v.ViewKind));
+        var chart = Assert.IsType<ChartSpec>(views[0].Spec);
+        Assert.Equal(("revenue", "month", ChartKind.Bar, true), (chart.Dataset, chart.X, chart.Kind, chart.Stacked));
+        Assert.Equal(["north", "south", "west"], chart.Y);
+        var table = Assert.IsType<TableSpec>(views[1].Spec);
+        Assert.Equal(("orders", "total", true), (table.Dataset, table.Sort!.Column, table.Sort.Descending));
+        Assert.DoesNotContain(reply.Parts.Peek().OfType<ToolCallPart>(), t => PawtraceViewTools.Default.IsViewTool(t.Name));
+
+        var steps = reply.Run!.Steps.Where(s => s.Kind == ChatRunStepKind.Tool).ToList();
+        Assert.Equal(["show_chart", "show_table"], steps.Select(s => s.Name));
+        Assert.All(steps, s => Assert.Equal(ChatRunStepStatus.Done, s.Status));
+        Assert.Contains("Shown to the person", steps[0].Output);
+        Assert.Contains("\"dataset\"", steps[0].Input);
+
+        var flow = Flow(blueprint, reply);
+        Assert.Equal(FlowState.Done, flow.Node(FlowIds.Tool("show_chart")).State);
+        Assert.Equal(FlowState.Done, flow.Node(FlowIds.Tool("show_table")).State);
+
+        var revenue = await options.DataSource.GetAsync("revenue", CancellationToken.None);
+        Assert.Equal(12, revenue.RowCount);
+        Assert.True(revenue.HasColumn("west"));
+        var missing = await http.GetAsync(server.BaseUrl + "/datasets/nope");
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, missing.StatusCode);
+        await Assert.ThrowsAsync<ChatDatasetNotFoundException>(() => options.DataSource.GetAsync("nope", CancellationToken.None));
     }
 
     [Fact]

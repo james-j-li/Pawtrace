@@ -25,5 +25,7 @@
   <ItemGroup>
     <NwUiAsset Include="wwwroot/pawtrace.css" />
     <InternalsVisibleTo Include="Pawtrace.Tests" />
+    <InternalsVisibleTo Include="Pawtrace.Views" />
+    <InternalsVisibleTo Include="Pawtrace.Views.Tests" />
   </ItemGroup>
 </Project>

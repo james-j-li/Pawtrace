@@ -123,6 +123,27 @@ public static class HowItWorksPage
                 Div(Class("mt-6 grid min-w-0 gap-6"),
                     Sample("Server: an agent on Microsoft Agent Framework", "how-code-server", ServerCode),
                     Sample("Browser: Pawtrace.AgUi", "how-code-browser", BrowserCode))),
+            Section(Attr("aria-labelledby", "views-title"), Attr("data-slot", "how-views"), Class("mx-auto max-w-5xl px-5 pb-14 sm:px-6"),
+                Div(Class("flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground sm:flex-row sm:items-center"),
+                    Div(Class("flex min-w-0 flex-1 flex-col gap-1"),
+                        H2(Id("views-title"), Class("text-base font-medium"), "Views in the chat"),
+                        P(Class("text-sm text-pretty text-muted-foreground"),
+                            "Give the agent the tools show_chart, show_table, show_stats and show_timeline (PawtraceViewTools). " +
+                            "It names a dataset and its columns; Pawtrace checks the call, then draws a chart (WebGL past 2,000 points), a sortable table, " +
+                            "figures or a timeline in the reply. A bad call shows an error card, and the same text goes back to the model so it can correct itself. " +
+                            "Each call is a tool on the flow.")),
+                    Div(Class("flex flex-wrap gap-2"),
+                        new BzButton
+                        {
+                            Variant = ButtonVariant.Outline,
+                            RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => A(Href(Links.ViewsGuide), Attr("target", "_blank"), Attr("rel", "noopener"), Attr("id", "read-views-guide"), Splat(p.Attributes, "pointer-coarse:h-11"),
+                                new BzIcon { Icon = SiteIcons.Book, Attributes = [Class("size-4")] }, "Views guide")),
+                        },
+                        new BzButton
+                        {
+                            RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => Link("/data", Splat(p.Attributes, "pointer-coarse:h-11"), Attr("id", "how-open-data"),
+                                "Ask your data", new BzIcon { Icon = SiteIcons.ArrowRight, Attributes = [Class("size-4")] })),
+                        }))),
             Section(Class("mx-auto flex max-w-5xl flex-col gap-6 px-5 pb-20 sm:px-6"),
                 Div(Class("flex flex-col gap-3 rounded-xl border border-border bg-card p-5 text-card-foreground sm:flex-row sm:items-center"),
                     Div(Class("flex min-w-0 flex-1 flex-col gap-1"),

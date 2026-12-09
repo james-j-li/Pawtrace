@@ -1,7 +1,8 @@
-// The sample's web app: the agent over AG-UI at POST /agent, its blueprint at GET /blueprint, a health
-// check at GET /health, and CORS for the Pawtrace site's origin. Built here rather than in Program.cs
+// The sample's web app: the agent over AG-UI at POST /agent, its blueprint at GET /blueprint, its
+// datasets at GET /datasets/{id}, a health check at GET /health, and CORS for the Pawtrace site's origin. Built here rather than in Program.cs
 // so the integration tests can start it in-process.
 using AGUI.Server;
+using Pawtrace.Data;
 using Microsoft.Extensions.AI;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 
@@ -57,6 +58,18 @@ public static class SampleServer
             ["model"] = setup.Model,
         }));
         app.MapGet("/blueprint", () => Results.Text(blueprintJson, "application/json"));
+        // The datasets the agent's views name, as typed-column JSON (Pawtrace's ChatDatasetJson).
+        app.MapGet("/datasets", () => Results.Json(SupportAgent.Data.Ids));
+        app.MapGet("/datasets/{id}", async (string id, CancellationToken ct) =>
+        {
+            if (!SupportAgent.Data.Contains(id))
+            {
+                return Results.NotFound();
+            }
+
+            var dataset = await SupportAgent.Data.GetAsync(id, ct);
+            return Results.Text(ChatDatasetJson.Write(dataset), "application/json");
+        });
         // The stream options (endpoint metadata, which MapAGUIServer reads) write the Pawtrace contents
         // as CUSTOM events.
         app.MapAGUIServer("/agent", agent).WithMetadata(PawtraceEventContent.Register(new AGUIStreamOptions()));

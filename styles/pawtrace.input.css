@@ -5,7 +5,9 @@
     - the utility classes Pawtrace's components use that blaizio.css does not already have
       (build.mjs leaves out every class blaizio.css carries, through generated/pawtrace-exclude.css,
       so no plain class is re-emitted after one of the library's variants of it);
-    - Pawtrace's own rules (pawtrace.components.css): the live state's motion.
+    - Pawtrace's own rules (pawtrace.components.css): the live state's motion, the view cards.
+  It also holds the classes of Pawtrace.Views (src/Pawtrace.Views), which references Pawtrace: one sheet,
+  so no utility is emitted twice in two orders.
   Colours and radii come only from the theme's variables (theme-map.css maps them).
 */
 @layer theme, base, components, utilities;
@@ -17,3 +19,4 @@
 @import "./generated/pawtrace-exclude.css";
 
 @source "../src/Pawtrace/**/*.cs";
+@source "../src/Pawtrace.Views/**/*.cs";

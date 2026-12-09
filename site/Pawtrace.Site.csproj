@@ -18,12 +18,17 @@
     <PackageReference Include="NwUi.Browser" />
     <ProjectReference Include="../src/Pawtrace/Pawtrace.csproj" />
     <ProjectReference Include="../src/Pawtrace.AgUi/Pawtrace.AgUi.csproj" />
+    <ProjectReference Include="../src/Pawtrace.Views/Pawtrace.Views.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseBlaizioSource)' == 'true'">
     <ProjectReference Include="$(BlaizioSource)BlaizioNw.Browser/BlaizioNw.Browser.csproj" />
+    <ProjectReference Include="$(BlaizioSource)BlaizioNw.Plot.Browser/BlaizioNw.Plot.Browser.csproj" />
+    <ProjectReference Include="$(BlaizioSource)BlaizioNw.Grid.Browser/BlaizioNw.Grid.Browser.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseBlaizioSource)' != 'true'">
     <PackageReference Include="BlaizioNw.Browser" />
+    <PackageReference Include="BlaizioNw.Plot.Browser" />
+    <PackageReference Include="BlaizioNw.Grid.Browser" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="wwwroot/**" Link="%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
