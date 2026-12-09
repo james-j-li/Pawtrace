@@ -74,7 +74,7 @@ try {
         return { right: r.right, scrolls: !!scroller, text: e.textContent };
       });
       check(code.right <= viewport.width + 0.5, `${at}: ${slot} is wider than the screen`);
-      check(code.text.includes(slot === 'how-code-server' ? 'MapAGUIServer' : 'ChatUpdate.ToolStarted'), `${at}: ${slot} code`);
+      check(code.text.includes(slot === 'how-code-server' ? 'MapAGUIServer' : 'AgUiResponder.Create'), `${at}: ${slot} code`);
       if (viewport.width < 500) check(code.scrolls, `${at}: ${slot} does not scroll inside itself`);
     }
     if (touch) {

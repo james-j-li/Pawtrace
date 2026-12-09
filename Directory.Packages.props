@@ -11,6 +11,19 @@
     <PackageVersion Include="BlaizioNw.Browser" Version="0.1.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- JSON for the netstandard2.1 libraries (the blueprint, the AG-UI events). In a NetWasm app the
+         framework's own System.Text.Json is used; the package is only the netstandard compile surface. -->
+    <PackageVersion Include="System.Text.Json" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The server sample (samples/Pawtrace.Sample.Server): Microsoft Agent Framework, prerelease. -->
+    <PackageVersion Include="Microsoft.Agents.AI.Hosting.AGUI.AspNetCore" Version="1.29.0-preview.261207.1" />
+    <PackageVersion Include="Microsoft.Agents.AI.Foundry" Version="1.29.0-preview.261207.1" />
+    <PackageVersion Include="Microsoft.Agents.AI.OpenAI" Version="1.29.0" />
+    <PackageVersion Include="Azure.AI.OpenAI" Version="2.9.0-beta.1" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.1" />

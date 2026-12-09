@@ -24,9 +24,13 @@ change.
 ```sh
 dotnet build Pawtrace.slnx
 dotnet test tests/Pawtrace.Tests --no-build
+dotnet test tests/Pawtrace.AgUi.Tests --no-build   # starts the server sample in-process
 dotnet publish site -c Release -o artifacts/site && cp artifacts/site/index.html artifacts/site/404.html
 for t in tests/e2e/*.mjs; do [ "${t##*/}" = serve.mjs ] || node "$t" artifacts/site; done   # needs playwright
 ```
+
+`tests/e2e/live.mjs` starts the server sample with `dotnet run --no-build` (so `dotnet` must be on the
+`PATH`, and the solution built), or uses the agent at `AGENT_URL` when that is set.
 
 After changing classes in `src/Pawtrace` or `site/`, rebuild the stylesheets and commit them:
 

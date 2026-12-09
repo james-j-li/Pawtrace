@@ -5,61 +5,58 @@ using static NetWasm.UI.Html;
 namespace Site;
 
 /// <summary>
-/// How Pawtrace connects to a real agent: the agent on the server, an AG-UI event stream, Pawtrace in
+/// How Pawtrace connects to a real agent: the agent on the server, an AG-UI event stream, Pawtrace.AgUi in
 /// the browser, what you see; how Microsoft Agent Framework's concepts map; a server and a browser
-/// sample. The long version is docs/agent-framework.md. Says plainly that the demo is scripted.
+/// sample. The long version is docs/agent-framework.md. Says plainly that the demo is scripted, and how
+/// to switch it to a live agent.
 /// </summary>
 public static class HowItWorksPage
 {
     private const string ServerCode = """
+        // samples/Pawtrace.Sample.Server has it all (dotnet run, no key: a scripted model).
         // dotnet add package Microsoft.Agents.AI.Hosting.AGUI.AspNetCore --prerelease
-        using Azure.AI.Projects;
-        using Azure.Identity;
-        using Microsoft.Agents.AI;
-        using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
-        using Microsoft.Extensions.AI;
-
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddAGUIServer();
+        builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+            .WithOrigins("https://your-pawtrace-site.example").AllowAnyHeader().WithMethods("GET", "POST")));
 
-        AIFunction lookupCustomer = AIFunctionFactory.Create(
-            (string accountId) => LookUp(accountId), name: "lookup_customer");
-        AIFunction issueRefund = AIFunctionFactory.Create(
-            (string orderId, decimal amount) => Refund(orderId, amount), name: "issue_refund");
+        AIFunction[] tools =
+        [
+            AIFunctionFactory.Create(LookupCustomer, name: "lookup_customer"),
+            new ApprovalRequiredAIFunction(AIFunctionFactory.Create(IssueRefund, name: "issue_refund")),
+        ];
 
-        // On Azure AI Foundry; the credentials stay on the server.
-        AIAgent agent = new AIProjectClient(new Uri("<your-foundry-project-endpoint>"), new DefaultAzureCredential())
-            .AsAIAgent(model: "gpt-4o-mini",
-                instructions: "You are the support agent of an online shop.",
-                tools: [lookupCustomer, new ApprovalRequiredAIFunction(issueRefund)]);
+        // On Azure AI Foundry, or any IChatClient; the credentials stay on the server.
+        AIAgent agent = chatClient.AsAIAgent(new ChatClientAgentOptions
+        {
+            Name = "Support agent",
+            ChatOptions = new() { Instructions = "You are the support agent of an online shop.", Tools = tools },
+            DisableApprovalResponseBinding = true, // the browser sends the approval back with the history
+        });
 
         var app = builder.Build();
+        app.UseCors();
+        // The blueprint the flow is drawn from, built from the same tools: the names always match.
+        app.MapGet("/blueprint", () => Results.Text(Blueprint(agent, tools).ToJson(), "application/json"));
         app.MapAGUIServer("/agent", agent); // AG-UI: HTTP POST in, server-sent events out
         app.Run();
         """;
 
     private const string BrowserCode = """
-        // A ChatResponder: the conversation in, ChatUpdates out (full version in the guide).
-        static async IAsyncEnumerable<ChatUpdate> Run(HttpClient http, ChatRequest request,
-            [EnumeratorCancellation] CancellationToken ct)
-        {
-            await foreach (var e in PostAgUi(http, "https://your-agent.example/agent", request, ct))
-            {
-                switch (e.Type)
-                {
-                    case "TEXT_MESSAGE_CONTENT": yield return e.Delta ?? ""; break;
-                    case "TOOL_CALL_START": yield return ChatUpdate.ToolStarted(e.ToolCallId!, e.ToolCallName!); break;
-                    case "TOOL_CALL_ARGS": yield return ChatUpdate.ToolArgs(e.ToolCallId!, e.Delta ?? ""); break;
-                    case "TOOL_CALL_RESULT": yield return ChatUpdate.ToolEnded(e.ToolCallId!, e.Content); break;
-                    case "RUN_ERROR": throw new InvalidOperationException(e.Message);
-                    // RUN_FINISHED with an interrupt: an approval. Ask in the chat, then resume:
-                    //   yield return ChatUpdate.ApprovalAsked(id, title, toolName);
-                    //   var ok = await request.WaitForApprovalAsync(id, ct);
-                }
-            }
-        }
+        // Pawtrace.AgUi: the blueprint from the server, and a ChatResponder that speaks AG-UI.
+        var http = new HttpClient();
+        AgentBlueprint blueprint = await AgUiBlueprint.LoadAsync(http, "https://your-agent.example/blueprint");
+        var session = new ChatSession(AgUiResponder.Create(http, "https://your-agent.example/agent",
+            new AgUiOptions { Blueprint = blueprint }));
 
-        var session = new ChatSession((request, ct) => Run(http, request, ct));
+        // The chat beside the debugger: text, tool calls, approvals (Approve resumes the run), guardrails.
+        new PtAgentWorkspace
+        {
+            Blueprint = blueprint,
+            Session = session,
+            Chat = new Slot(() => new BzChat { Session = session }.Render()),
+            Debugger = new Slot(() => new PtAgentDebugger { Blueprint = blueprint, Session = session }.Render()),
+        };
         """;
 
     private static readonly (string Agent, string Pawtrace, string Note)[] Mapping =
@@ -70,9 +67,10 @@ public static class HowItWorksPage
         ("Middleware, guardrails", "AgentGuardrail", "Input, Output or Tool stage"),
         ("Streaming text", "ChatUpdate.Text", "TEXT_MESSAGE_CONTENT"),
         ("FunctionCallContent, tool call events", "ChatUpdate.ToolStarted / ToolArgs / ToolEnded", "TOOL_CALL_START, _ARGS, _RESULT"),
-        ("ToolApprovalRequestContent", "ChatUpdate.ApprovalAsked + WaitForApprovalAsync", "Answered with CreateResponse(true | false)"),
-        ("Usage", "ChatUpdate.Usage", "Tokens per model call"),
-        ("Steps, sub-agents, workflows", "ChatUpdate.StepStarted / StepEnded", "Nested by parentId"),
+        ("ApprovalRequiredAIFunction asks first", "ChatUpdate.ApprovalAsked + WaitForApprovalAsync", "An AG-UI interrupt; the answer resumes the run"),
+        ("Guardrail middleware", "A pawtrace.guardrail CUSTOM event", "Lights the guardrail: passed or blocked"),
+        ("UsageContent", "A pawtrace.usage CUSTOM event", "Tokens per model call"),
+        ("A sub-agent as a tool (AsAIFunction)", "AgentBlueprint.SubAgents, ToolName", "Its tool call lights the sub-agent"),
     ];
 
     public static Node Build()
@@ -92,19 +90,21 @@ public static class HowItWorksPage
                             Span(Class("font-medium"), "The demo is scripted. "),
                             Span(Class("text-muted-foreground"), "The "),
                             Link("/flow", Class("font-medium underline underline-offset-4"), "agent flow demo"),
-                            Span(Class("text-muted-foreground"), " runs entirely in your browser, with no model and no server behind it. A real agent connects as shown below."))))),
+                            Span(Class("text-muted-foreground"), " runs entirely in your browser, with no model and no server behind it. Its "),
+                            Span(Class("font-medium"), "Connect to your agent"),
+                            Span(Class("text-muted-foreground"), " button switches it to live mode against an agent that speaks AG-UI, such as the server sample in the repository."))))),
             Section(Attr("aria-labelledby", "steps-title"), Class("mx-auto max-w-5xl px-5 py-14 sm:px-6"),
                 H2(Id("steps-title"), Class("text-xl font-semibold tracking-tight"), "Four steps, end to end"),
                 Ol(Attr("data-slot", "how-steps"), Class("mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"),
                     Step(1, SiteIcons.Server, "Your agent on the server", "An AIAgent from Microsoft Agent Framework, on Azure AI Foundry or any IChatClient, with its tools and approvals."),
                     Step(2, SiteIcons.Stream, "An event stream", "MapAGUIServer serves it over AG-UI: the browser POSTs the conversation, the server streams events back (SSE)."),
-                    Step(3, SiteIcons.Browser, "Pawtrace in the browser", "A ChatResponder turns each event into a ChatUpdate. The ChatSession records the run: steps, tools, approvals, tokens."),
+                    Step(3, SiteIcons.Browser, "Pawtrace in the browser", "Pawtrace.AgUi turns each event into a ChatUpdate. The ChatSession records the run: steps, tools, approvals, tokens."),
                     Step(4, SiteIcons.Eye, "What you see", "The chat, and beside it the flow: where the agent is, what each tool returned, which guardrail stopped it. Replay it later."))),
             Section(Attr("aria-labelledby", "map-title"), Class("border-y border-border bg-muted/30"),
                 Div(Class("mx-auto max-w-5xl px-5 py-14 sm:px-6"),
                     H2(Id("map-title"), Class("text-xl font-semibold tracking-tight"), "How the concepts map"),
                     P(Class("mt-2 max-w-2xl text-sm text-pretty text-muted-foreground"),
-                        "Steps land on the flow's nodes by kind and name, so the blueprint uses the same tool and guardrail names as the server."),
+                        "Steps land on the flow's nodes by kind and name. The server serves its blueprint at /blueprint, built from the same tools and guardrails, so the names match."),
                     Ul(Attr("data-slot", "how-mapping"), Class("mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3"),
                         Spread(Mapping.Select(m => (Content)Li(Class("flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 text-card-foreground"),
                             Span(Class("text-xs font-medium tracking-wide text-muted-foreground uppercase"), "Agent Framework"),
@@ -117,18 +117,18 @@ public static class HowItWorksPage
             Section(Attr("aria-labelledby", "code-title"), Class("mx-auto max-w-5xl px-5 py-14 sm:px-6"),
                 H2(Id("code-title"), Class("text-xl font-semibold tracking-tight"), "The code, in short"),
                 P(Class("mt-2 max-w-2xl text-sm text-pretty text-muted-foreground"),
-                    "The Agent Framework packages are prerelease, and the AG-UI event shapes should be checked against the ",
-                    A(Href(Links.AgUi), Attr("target", "_blank"), Attr("rel", "noopener"), Class("text-foreground underline underline-offset-4"), "AG-UI spec"),
-                    ". The browser code is hand-written today; a ready-made adapter, Pawtrace.AgUi, is on the roadmap."),
+                    "Checked against Agent Framework 1.29 (prerelease) and ",
+                    A(Href(Links.AgUi), Attr("target", "_blank"), Attr("rel", "noopener"), Class("text-foreground underline underline-offset-4"), "AG-UI"),
+                    " 1.0, with a scripted model; a real model was not tried. The guide lists where Agent Framework's wire output differs from the docs."),
                 Div(Class("mt-6 grid min-w-0 gap-6"),
-                    Sample("Server: an agent on Azure AI Foundry", "how-code-server", ServerCode),
-                    Sample("Browser: a ChatResponder that reads AG-UI", "how-code-browser", BrowserCode))),
+                    Sample("Server: an agent on Microsoft Agent Framework", "how-code-server", ServerCode),
+                    Sample("Browser: Pawtrace.AgUi", "how-code-browser", BrowserCode))),
             Section(Class("mx-auto flex max-w-5xl flex-col gap-6 px-5 pb-20 sm:px-6"),
                 Div(Class("flex flex-col gap-3 rounded-xl border border-border bg-card p-5 text-card-foreground sm:flex-row sm:items-center"),
                     Div(Class("flex min-w-0 flex-1 flex-col gap-1"),
                         H2(Class("text-base font-medium"), "The whole guide"),
                         P(Class("text-sm text-pretty text-muted-foreground"),
-                            "Using Pawtrace with Microsoft Agent Framework: the diagram, every mapping, the full responder with its source-generated JSON, building the blueprint, other backends.")),
+                            "Using Pawtrace with Microsoft Agent Framework: the server sample, Pawtrace.AgUi's API, the blueprint JSON, the two custom events, every mapping, and what Agent Framework really sends.")),
                     Div(Class("flex flex-wrap gap-2"),
                         new BzButton
                         {

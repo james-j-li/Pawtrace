@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pawtrace.AgUi: the server-sent-events reader and the event mapping against canned streams, and
+       the integration tests that start the server sample (Agent Framework's real AG-UI host, with the
+       scripted model) in-process and drive it through a real ChatSession. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);MEAI001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="NwUi.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pawtrace.AgUi/Pawtrace.AgUi.csproj" />
+    <ProjectReference Include="../../samples/Pawtrace.Sample.Server/Pawtrace.Sample.Server.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

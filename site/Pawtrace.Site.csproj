@@ -17,6 +17,7 @@
   <ItemGroup>
     <PackageReference Include="NwUi.Browser" />
     <ProjectReference Include="../src/Pawtrace/Pawtrace.csproj" />
+    <ProjectReference Include="../src/Pawtrace.AgUi/Pawtrace.AgUi.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseBlaizioSource)' == 'true'">
     <ProjectReference Include="$(BlaizioSource)BlaizioNw.Browser/BlaizioNw.Browser.csproj" />

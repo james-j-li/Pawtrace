@@ -78,12 +78,18 @@ public sealed class AgentDataSource
 /// How an agent is built: what <see cref="PtAgentFlow"/> draws. A run's steps map onto it by kind and
 /// name (see <see cref="AgentFlowState"/>).
 /// </summary>
-public sealed class AgentBlueprint
+public sealed partial class AgentBlueprint
 {
     public AgentBlueprint(string name) => Name = name ?? throw new ArgumentNullException(nameof(name));
 
     /// <summary>The agent's name. An Agent step with this name maps to this agent when it is a sub-agent.</summary>
     public string Name { get; }
+
+    /// <summary>
+    /// For a sub-agent that its parent calls as a tool (Agent Framework's <c>AsAIFunction</c>): the
+    /// tool's name ("billing_specialist"). A Tool step with this name maps to this sub-agent.
+    /// </summary>
+    public string? ToolName { get; init; }
 
     /// <summary>What the agent is for, in a sentence.</summary>
     public string? Description { get; init; }
@@ -125,6 +131,20 @@ public sealed class AgentBlueprint
             if (string.Equals(guardrail.Name, name, StringComparison.Ordinal))
             {
                 return guardrail;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The sub-agent its parent calls as the tool <paramref name="toolName"/> (see <see cref="ToolName"/>), or null.</summary>
+    public AgentBlueprint? FindSubAgentByTool(string toolName)
+    {
+        foreach (var agent in SubAgents)
+        {
+            if (agent.ToolName is { } name && string.Equals(name, toolName, StringComparison.Ordinal))
+            {
+                return agent;
             }
         }
 

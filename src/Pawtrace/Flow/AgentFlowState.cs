@@ -135,7 +135,8 @@ public sealed class FlowNodeState
 
 /// <summary>
 /// A run mapped onto an <see cref="AgentBlueprint"/>, as of a moment. A step maps to a node by kind and
-/// name: a Tool step to the tool of that name; an Approval step to the tool it gates (the next call of a
+/// name: a Tool step to the tool of that name (or to the sub-agent called as that tool, see
+/// <see cref="AgentBlueprint.ToolName"/>); an Approval step to the tool it gates (the next call of a
 /// tool that asks first), else to a generic approval node; a Model step to the agent; an Agent step to
 /// the sub-agent of that name, and the steps under it (through ParentId) inside it; a Custom step named
 /// like a guardrail to that guardrail (Error is "blocked", Done is "passed"). Anything else goes to
@@ -386,7 +387,9 @@ public sealed class AgentFlowState
             {
                 var slash = node.IndexOf("/tool:", StringComparison.Ordinal);
                 var agentNode = slash > 0 ? node.Substring(0, slash) : node;
-                if (step.Kind != ChatRunStepKind.Agent || slash > 0)
+                // The hand-off itself: an Agent step, or the tool call a sub-agent is called as.
+                var handOff = step.Kind == ChatRunStepKind.Agent || (step.Kind == ChatRunStepKind.Tool && blueprint.FindSubAgentByTool(step.Name) is not null);
+                if (!handOff || slash > 0)
                 {
                     // A step inside a hand-off: listed under the sub-agent, and under its tool's chip.
                     Add(agentNode, new FlowCall(step, FlowCallRole.Child));
@@ -553,6 +556,7 @@ public sealed class AgentFlowState
                     node = context is not null
                         ? context.FindTool(step.Name) is not null ? FlowIds.SubAgentTool(context.Name, step.Name) : FlowIds.SubAgent(context.Name)
                         : blueprint.FindTool(step.Name) is not null ? FlowIds.Tool(step.Name)
+                        : blueprint.FindSubAgentByTool(step.Name) is { } called ? FlowIds.SubAgent(called.Name)
                         : SubAgentOwning(blueprint, step.Name) is { } owner ? FlowIds.SubAgentTool(owner.Name, step.Name)
                         : FlowIds.Other;
                     break;
