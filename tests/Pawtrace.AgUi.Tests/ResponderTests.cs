@@ -217,6 +217,51 @@ public class ResponderTests
     }
 
     [Fact]
+    public async Task Frontend_view_tools_are_declared_drawn_answered_in_a_second_leg_and_a_bad_spec_shows_an_error_card()
+    {
+        var chartArgs = """{"title":"Revenue","dataset":"orders","x":"day","y":"revenue","kind":"bar"}""".Replace("\"", "\\\"");
+        var badArgs = """{"title":"Oops","dataset":"orders","x":"day","y":"profit"}""".Replace("\"", "\\\"");
+        var server = new FakeServer(
+            Sse(
+                """{"type":"RUN_STARTED","threadId":"t","runId":"r1"}""",
+                """{"type":"TOOL_CALL_START","toolCallId":"v1","toolCallName":"show_chart"}""",
+                $$"""{"type":"TOOL_CALL_ARGS","toolCallId":"v1","delta":"{{chartArgs}}"}""",
+                """{"type":"TOOL_CALL_END","toolCallId":"v1"}""",
+                """{"type":"TOOL_CALL_START","toolCallId":"v2","toolCallName":"show_chart"}""",
+                $$"""{"type":"TOOL_CALL_ARGS","toolCallId":"v2","delta":"{{badArgs}}"}""",
+                """{"type":"TOOL_CALL_END","toolCallId":"v2"}""",
+                """{"type":"RUN_FINISHED","threadId":"t","runId":"r1"}"""),
+            Sse(
+                """{"type":"TEXT_MESSAGE_CONTENT","messageId":"m","delta":"Here it is."}""",
+                """{"type":"RUN_FINISHED","threadId":"t","runId":"r2"}"""));
+        var source = new Pawtrace.Data.InMemoryChatDataSource();
+        source.Add(new Pawtrace.Data.ChatDataset("orders", [
+            Pawtrace.Data.ChatColumn.Date("day", [0d, 86_400_000d]),
+            Pawtrace.Data.ChatColumn.Number("revenue", [1d, 2d]),
+        ]));
+        var options = new AgUiOptions { ViewTools = Pawtrace.Views.PawtraceViewTools.Default, DataSource = source, DeclareViewTools = true };
+        var session = new ChatSession(AgUiResponder.Create(new HttpClient(server), "https://agent.example/agent", options));
+
+        await session.SendAsync("Chart it");
+
+        var reply = session.Messages.Peek()[1];
+        Assert.Equal(ChatMessageState.Done, reply.State.Peek());
+        Assert.Equal("Here it is.", reply.Content);
+        var views = reply.Parts.Peek().OfType<ViewPart>().ToList();
+        Assert.Equal(["chart", "view-error"], views.Select(v => v.ViewKind));
+        var error = Assert.IsType<Pawtrace.Views.ViewErrorSpec>(views[1].Spec);
+        Assert.Contains(error.Problems, p => p.Contains("\"profit\""));
+        Assert.Empty(reply.Parts.Peek().OfType<ToolCallPart>());
+        Assert.Equal(2, server.Bodies.Count);
+        Assert.Contains("\"name\":\"show_chart\"", server.Bodies[0]);
+        Assert.Contains("\"toolCallId\":\"v1\"", server.Bodies[1]);
+        Assert.Contains("Shown to the person", server.Bodies[1]);
+        Assert.Contains("was not shown", server.Bodies[1]);
+        var steps = reply.Run!.Steps.ToList();
+        Assert.Equal([ChatRunStepStatus.Done, ChatRunStepStatus.Error], steps.Where(s => s.Name == "show_chart").Select(s => s.Status));
+    }
+
+    [Fact]
     public async Task Headers_and_the_access_token_are_sent_and_the_thread_is_kept_until_the_chat_starts_over()
     {
         var server = new FakeServer(Sse("""{"type":"TEXT_MESSAGE_CONTENT","messageId":"m","delta":"ok"}""", """{"type":"RUN_FINISHED"}"""));

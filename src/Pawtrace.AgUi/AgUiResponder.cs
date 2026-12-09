@@ -14,6 +14,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using BlaizioNw.Ui;
+using Pawtrace.Views;
 
 namespace Pawtrace.AgUi;
 
@@ -48,14 +49,17 @@ public static class AgUiResponder
         var threadId = conversation.ThreadFor(request);
         var history = options.SendHistory ? conversation.History(request) : conversation.Latest(request);
         var reply = new Reply(options);
+        var tools = FrontendTools(options);
         var input = new AgUiInput
         {
             ThreadId = threadId,
             RunId = NewId("run"),
             Messages = history,
+            Tools = tools,
             State = options.State,
             ForwardedProps = options.ForwardedProps,
         };
+        var viewRounds = 0;
 
         while (true)
         {
@@ -63,6 +67,22 @@ public static class AgUiResponder
             await foreach (var e in Post(http, endpoint, options, input, ct).ConfigureAwait(false))
             {
                 foreach (var update in reply.Map(e, leg))
+                {
+                    yield return update;
+                }
+
+                foreach (var call in reply.TakeViews(all: false))
+                {
+                    foreach (var update in await reply.ShowView(call, ct).ConfigureAwait(false))
+                    {
+                        yield return update;
+                    }
+                }
+            }
+
+            foreach (var call in reply.TakeViews(all: true))
+            {
+                foreach (var update in await reply.ShowView(call, ct).ConfigureAwait(false))
                 {
                     yield return update;
                 }
@@ -75,6 +95,24 @@ public static class AgUiResponder
 
             if (leg.Interrupts.Count == 0)
             {
+                // View calls the server left to the client (frontend tools): their results go back and the
+                // run goes on, a few rounds at most.
+                if (leg.Finished && viewRounds < MaxViewRounds && reply.AnswerViews())
+                {
+                    viewRounds++;
+                    input = new AgUiInput
+                    {
+                        ThreadId = threadId,
+                        RunId = NewId("run"),
+                        ParentRunId = input.RunId,
+                        Messages = history.Concat(reply.Messages(includePending: false)).ToList(),
+                        Tools = tools,
+                        State = options.State,
+                        ForwardedProps = options.ForwardedProps,
+                    };
+                    continue;
+                }
+
                 conversation.Remember(request, reply.Messages(includePending: false));
                 yield break;
             }
@@ -103,6 +141,7 @@ public static class AgUiResponder
                 RunId = NewId("run"),
                 ParentRunId = input.RunId,
                 Messages = options.SendHistory ? history.Concat(reply.Messages(includePending: false)).ToList() : new List<AgUiMessage>(),
+                Tools = tools,
                 State = options.State,
                 ForwardedProps = options.ForwardedProps,
                 Resume = resume,
@@ -186,6 +225,42 @@ public static class AgUiResponder
         {
             return null;
         }
+    }
+
+    // The most times one reply sends view results back to the agent (frontend view tools).
+    private const int MaxViewRounds = 4;
+
+    // The view tools as AG-UI frontend tools ({ name, description, parameters }), when asked to declare them.
+    private static List<JsonElement> FrontendTools(AgUiOptions options)
+    {
+        var list = new List<JsonElement>();
+        if (options is not { DeclareViewTools: true, ViewTools: { } views })
+        {
+            return list;
+        }
+
+        foreach (var tool in views.Tools)
+        {
+            using var stream = new MemoryStream();
+            using (var w = new Utf8JsonWriter(stream))
+            {
+                w.WriteStartObject();
+                w.WriteString("name", tool.Name);
+                w.WriteString("description", tool.Description);
+                w.WritePropertyName("parameters");
+                using (var schema = JsonDocument.Parse(tool.ParametersSchema))
+                {
+                    schema.RootElement.WriteTo(w);
+                }
+
+                w.WriteEndObject();
+            }
+
+            using var document = JsonDocument.Parse(stream.ToArray());
+            list.Add(document.RootElement.Clone());
+        }
+
+        return list;
     }
 
     internal static string NewId(string prefix) => prefix + "-" + Guid.NewGuid().ToString("N");
@@ -290,6 +365,21 @@ public static class AgUiResponder
 
         /// <summary>The arguments of this leg are a repeat of an earlier leg's (the call resumes after its approval).</summary>
         public bool Repeat { get; set; }
+
+        /// <summary>A view tool (AgUiOptions.ViewTools): shown as a view, not as a tool card.</summary>
+        public bool View { get; set; }
+
+        /// <summary>A view call waiting to be shown (its arguments are complete).</summary>
+        public bool Queued { get; set; }
+
+        /// <summary>The view (or its error card) was shown.</summary>
+        public bool Rendered { get; set; }
+
+        /// <summary>What the client's check said, for the model when the server leaves the call to the client.</summary>
+        public string? ClientResult { get; set; }
+
+        /// <summary>What the server's tool returned, for the step.</summary>
+        public string? ServerResult { get; set; }
     }
 
     // What one request (leg) of the reply saw.
@@ -300,6 +390,9 @@ public static class AgUiResponder
         public bool PawtraceUsage { get; set; }
 
         public List<AgUiTokenUsage>? RunUsage { get; set; }
+
+        /// <summary>RUN_FINISHED arrived.</summary>
+        public bool Finished { get; set; }
     }
 
     // The reply being written: maps events onto ChatUpdates and records the AG-UI messages it is made
@@ -313,6 +406,7 @@ public static class AgUiResponder
         private readonly Dictionary<string, StringBuilder> _texts = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Stack<string>> _steps = new(StringComparer.Ordinal);
         private readonly HashSet<string> _guardrails = new(StringComparer.Ordinal);
+        private readonly List<Call> _views = new();
         private int _stepCount;
         private bool _streamingText;
 
@@ -389,10 +483,16 @@ public static class AgUiResponder
                     if (!_calls.TryGetValue(callId, out var call))
                     {
                         call = new Call(callId, e.ToolCallName ?? "tool", e.SubagentRunId);
-                        call.Held = _asksFirst.Contains(call.Name);
+                        call.View = _options.ViewTools?.IsViewTool(call.Name) == true;
+                        call.Held = !call.View && _asksFirst.Contains(call.Name);
                         _calls[callId] = call;
                         _order.Add(call);
-                        if (!call.Held)
+                        if (call.View)
+                        {
+                            _streamingText = false;
+                            yield return new ChatUpdate(Status: "Preparing the " + Noun(call.Name));
+                        }
+                        else if (!call.Held)
                         {
                             _streamingText = false;
                             yield return new ChatUpdate(Status: "Calling " + call.Name);
@@ -400,7 +500,7 @@ public static class AgUiResponder
                             call.Shown = true;
                         }
                     }
-                    else if (call.Repeat && !call.Held && !call.Rejected && !call.Shown)
+                    else if (call.Repeat && !call.View && !call.Held && !call.Rejected && !call.Shown)
                     {
                         // Approved: the call runs now.
                         yield return new ChatUpdate(Status: "Calling " + call.Name);
@@ -431,6 +531,14 @@ public static class AgUiResponder
 
                     break;
 
+                case AgUiEventTypes.ToolCallEnd:
+                    if (e.ToolCallId is { } endId && _calls.TryGetValue(endId, out var ended) && ended.View && !ended.Repeat)
+                    {
+                        Queue(ended);
+                    }
+
+                    break;
+
                 case AgUiEventTypes.ToolCallResult:
                     if (e.ToolCallId is not { Length: > 0 } resultId)
                     {
@@ -440,11 +548,19 @@ public static class AgUiResponder
                     if (!_calls.TryGetValue(resultId, out var done))
                     {
                         done = new Call(resultId, e.ToolCallName ?? "tool", e.SubagentRunId);
+                        done.View = _options.ViewTools?.IsViewTool(done.Name) == true;
                         _calls[resultId] = done;
                         _order.Add(done);
                     }
 
                     done.RawResult = Raw(e.Content);
+                    if (done.View)
+                    {
+                        done.ServerResult = Display(e.Content);
+                        Queue(done);
+                        break;
+                    }
+
                     if (done.Rejected)
                     {
                         break;
@@ -504,6 +620,7 @@ public static class AgUiResponder
                     throw new AgUiRunException(e.Message, e.Code);
 
                 case AgUiEventTypes.RunFinished:
+                    leg.Finished = true;
                     leg.RunUsage = e.Usage;
                     if (e.Outcome is { Type: "interrupt", Interrupts: { Count: > 0 } interrupts })
                     {
@@ -513,6 +630,62 @@ public static class AgUiResponder
                     break;
             }
         }
+
+        private void Queue(Call call)
+        {
+            if (!call.Rendered && !call.Queued)
+            {
+                call.Queued = true;
+                _views.Add(call);
+            }
+        }
+
+        /// <summary>The view calls to show now: those whose arguments are complete, or (at the end of a leg) every one not shown yet.</summary>
+        public List<Call> TakeViews(bool all)
+        {
+            if (all)
+            {
+                foreach (var call in _calls.Values.Where(c => c.View && !c.Rendered && !c.Repeat))
+                {
+                    Queue(call);
+                }
+            }
+
+            var taken = _views.ToList();
+            _views.Clear();
+            return taken;
+        }
+
+        /// <summary>Reads and checks a view call, and shows the view (or its error card) as a tool step of the run.</summary>
+        public async Task<List<ChatUpdate>> ShowView(Call call, CancellationToken ct)
+        {
+            call.Rendered = true;
+            var arguments = call.Arguments.ToString();
+            var result = await _options.ViewTools!.RunAsync(call.Name, arguments, _options.DataSource, ct).ConfigureAwait(false);
+            call.ClientResult = result.Ok ? result.Result : "Error: " + result.Result;
+            var serverError = call.ServerResult is { } server && _options.IsToolError(server);
+            return new List<ChatUpdate>
+            {
+                ChatUpdate.StepStarted(call.Id, ChatRunStepKind.Tool, call.Name, arguments, call.Parent),
+                result.View,
+                ChatUpdate.StepEnded(call.Id, call.ServerResult ?? result.Result, isError: !result.Ok || serverError),
+            };
+        }
+
+        /// <summary>Gives the view calls the server left without a result the client's result; true when there were any.</summary>
+        public bool AnswerViews()
+        {
+            var any = false;
+            foreach (var call in _calls.Values.Where(c => c.View && c.Rendered && c.RawResult is null && c.Parent is null))
+            {
+                call.RawResult = call.ClientResult ?? "";
+                any = true;
+            }
+
+            return any;
+        }
+
+        private static string Noun(string tool) => tool.StartsWith("show_", StringComparison.Ordinal) ? tool.Substring(5).Replace('_', ' ') : "view";
 
         // The usage AG-UI reports on RUN_FINISHED, when the server sent no pawtrace.usage of its own (both
         // would count the same tokens twice).
