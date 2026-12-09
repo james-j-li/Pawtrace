@@ -44,8 +44,31 @@ let guarded = false;
 export function guardKeyboardScroll() {
   if (guarded) return;
   guarded = true;
+  guardOverlayTaps();
   document.addEventListener('focusout', (e) => {
     if (!editable(e.target) || !matchMedia('(pointer: coarse)').matches) return;
     setTimeout(() => { if (!editable(document.activeElement)) resetScroll(); }, 0);
+  }, true);
+}
+
+// A dialog's or a sheet's overlay closes it on pointerdown and is gone (or no longer hit) by the time
+// the tap's click arrives; on a touch screen the browser then hands that click to what lay under the
+// overlay, a header link say, snapping to it if it is near. The click that ends a tap on an overlay is
+// dropped.
+function guardOverlayTaps() {
+  let at = -1, x = 0, y = 0;
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' && e.target instanceof Element && e.target.matches('[data-bz-dialog-overlay]')) {
+      at = e.timeStamp; x = e.clientX; y = e.clientY;
+    }
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (at < 0) return;
+    const recent = e.timeStamp - at < 800 && Math.abs(e.clientX - x) < 48 && Math.abs(e.clientY - y) < 48;
+    at = -1;
+    if (recent) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
   }, true);
 }

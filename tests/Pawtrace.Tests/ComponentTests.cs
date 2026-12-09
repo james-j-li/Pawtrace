@@ -7,6 +7,7 @@ using static Pawtrace.Tests.Samples;
 
 namespace Pawtrace.Tests;
 
+[Collection("Renderer")]
 public class ComponentTests
 {
     private sealed class NoScripts : IBzScripts

@@ -155,7 +155,7 @@ public sealed class PtChatView : Component
                 {
                     Variant = ButtonVariant.Ghost,
                     Size = ButtonSize.Sm,
-                    Attributes = [Class("h-8 gap-1.5 px-2 " + ActionClasses + " pointer-coarse:w-auto pointer-coarse:px-3"), Attr("title", options.CopyLabel), Splat(p.Attributes)],
+                    Attributes = [Class("h-8 gap-1.5 px-2 " + ActionClasses + " pointer-coarse:w-auto pointer-coarse:min-w-11 pointer-coarse:px-3"), Attr("title", options.CopyLabel), Splat(p.Attributes)],
                     ChildContent = new Slot(() => new Content[]
                     {
                         Swap(() => copied?.Value == true ? "done" : "idle", s => new BzIcon { Icon = s == "done" ? BzGlyphs.Check : BzGlyphs.Copy, Attributes = [Class("size-4")] }.Render()),

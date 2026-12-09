@@ -7,6 +7,8 @@ using Pawtrace.Views;
 
 namespace Pawtrace.Tests;
 
+// One collection with ComponentTests: NetWasm.UI allows one live TestRenderer at a time, so the two must not run in parallel.
+[Collection("Renderer")]
 public class ViewRenderTests
 {
     private sealed class NoScripts : IBzScripts
