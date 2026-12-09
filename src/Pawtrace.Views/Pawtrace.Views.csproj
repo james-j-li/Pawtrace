@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Pawtrace.Views: draws the views of a chat reply (chart, table, stats, timeline) with BlaizioNw's
+    big-data chart (BlaizioNw.Plot), its SVG chart and its data grid (BlaizioNw.Grid). A package of its
+    own so the core Pawtrace package (the flow view, the data model, the specs and their checks) stays
+    free of the chart and grid. Its classes are compiled into Pawtrace's pawtrace.css (styles/), which
+    every app on Pawtrace links. An app adds the browser halves: services.AddBlaizioPlot() and
+    AddBlaizioGrid() (BlaizioNw.Plot.Browser, BlaizioNw.Grid.Browser). netstandard2.1 like Pawtrace.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Pawtrace.Views</RootNamespace>
+    <PackageId>Pawtrace.Views</PackageId>
+    <Description>Rich views in AI chat replies for NetWasm.UI apps on BlaizioNw: charts over millions of points, data grids, stats and timelines, drawn from typed specs with the data passed by reference.</Description>
+    <PackageTags>netwasm;netwasm-ui;ai;agents;chart;datagrid;blaizio</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pawtrace/Pawtrace.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseBlaizioSource)' == 'true'">
+    <ProjectReference Include="$(BlaizioSource)BlaizioNw.Plot/BlaizioNw.Plot.csproj" />
+    <ProjectReference Include="$(BlaizioSource)BlaizioNw.Grid/BlaizioNw.Grid.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseBlaizioSource)' != 'true'">
+    <PackageReference Include="BlaizioNw.Plot" />
+    <PackageReference Include="BlaizioNw.Grid" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pawtrace.Tests" />
+  </ItemGroup>
+</Project>

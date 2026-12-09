@@ -8,4 +8,5 @@
 @import "./pawtrace.components.css";
 
 @source "../src/Pawtrace/**/*.cs";
+@source "../src/Pawtrace.Views/**/*.cs";
 @source "../site/**/*.cs";

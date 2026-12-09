@@ -9,6 +9,11 @@
     <!-- BlaizioNw from NuGet (the default; see UseBlaizioSource in Directory.Build.props). -->
     <PackageVersion Include="BlaizioNw.Ui" Version="0.1.0" />
     <PackageVersion Include="BlaizioNw.Browser" Version="0.1.0" />
+    <!-- Pawtrace.Views: the big-data chart and the data grid (and their browser halves, for apps). -->
+    <PackageVersion Include="BlaizioNw.Plot" Version="0.1.0" />
+    <PackageVersion Include="BlaizioNw.Plot.Browser" Version="0.1.0" />
+    <PackageVersion Include="BlaizioNw.Grid" Version="0.1.0" />
+    <PackageVersion Include="BlaizioNw.Grid.Browser" Version="0.1.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- JSON for the netstandard2.1 libraries (the blueprint, the AG-UI events). In a NetWasm app the
