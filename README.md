@@ -5,8 +5,8 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 [BlaizioNw](https://github.com/james-j-li/blaizio-netwasm) components and follows their theme.
 
 > **Status: early preview.** The agent flow view (`PtAgentFlow`, live state and replay), the run
-> inspector (`PtRunInspector`) and the debugger that holds both (`PtAgentDebugger`) work, with a demo
-> site. `Pawtrace.AgUi` connects them to a real agent over AG-UI, and a server sample on Microsoft
+> inspector (`PtRunInspector`), the debugger that holds both (`PtAgentDebugger`) and views in chat
+> (charts, tables, figures, timelines) work, with a demo site. `Pawtrace.AgUi` connects them to a real agent over AG-UI, and a server sample on Microsoft
 > Agent Framework shows it end to end. Nothing is on NuGet yet. It builds on the BlaizioNw 0.1.0
 > packages. APIs will change.
 
@@ -14,7 +14,7 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 
 | Part | What it does |
 | --- | --- |
-| Views in chat | A reply can show a chart, a data grid or stat cards. The model picks a view kind and columns; the rows come from your app, so a reply can chart millions of points the model never sees. |
+| Views in chat (`Pawtrace.Views`, works) | A reply can show a chart, a table, figures or a timeline. The model picks a view kind and columns with a tool call; the rows come from your app, so a reply can chart millions of points the model never sees. |
 | Agent flow view | A live graph of a run: where the agent is now, what each step returned, how steps nest. Replay a finished run with a scrubber. |
 | Run inspector | A waterfall of the steps in one reply, with tokens, input and output per step. |
 | AI usage page | Tokens, cost and latency across all runs, by model, with a filterable list of every run. |
@@ -31,8 +31,35 @@ need the big-data chart and the grid.
 | Package | Repository | Holds |
 | --- | --- | --- |
 | `BlaizioNw.Ui` | blaizio-netwasm | Chat, reply parts, tool-call card, approvals, run record, view registry |
-| `Pawtrace` | this one | Built-in views, agent flow view, run inspector, AI usage page |
+| `Pawtrace` | this one | Datasets, view specs, their checks and tools; agent flow view, run inspector |
+| `Pawtrace.Views` | this one | Chart, table, stats and timeline views (BlaizioNw.Plot, BlaizioNw.Grid) |
 | `Pawtrace.AgUi` | this one | AG-UI adapter |
+
+## Views in chat
+
+Give the agent the tools `show_chart`, `show_table`, `show_stats` and `show_timeline`
+(`PawtraceViewTools`). The model names a dataset and its columns. Pawtrace checks the call against the
+data, then draws one of these in the reply:
+
+- a chart, which switches to WebGL past 2,000 points;
+- a sortable, virtualised table;
+- up to four figures;
+- a vertical timeline.
+
+Every card has Copy data (CSV) and Expand (a dialog, or a bottom sheet on a phone). A call that does
+not fit the data shows an error card, and the same text goes back to the model so it can correct
+itself.
+
+```csharp
+var source = new InMemoryChatDataSource().Add(orders);              // or HttpChatDataSource
+var views = PawtraceViews.Register(new ChatViews(), source);
+new BzChat { Session = session, Views = views };
+var result = await PawtraceViewTools.Default.RunAsync("show_chart", argumentsJson, source);
+// result.View goes into the reply; result.Result goes back to the model
+```
+
+The demo's `/data` page, "Ask your data", charts 1,000,000 rows made in the browser.
+[docs/views.md](docs/views.md) covers the spec JSON, the checks, the AG-UI options and the server side.
 
 ## With your agent
 
@@ -66,7 +93,7 @@ dotnet test tests/Pawtrace.Tests
 dotnet test tests/Pawtrace.AgUi.Tests    # the adapter, also against the server sample
 dotnet publish site -c Release -o artifacts/site
 cp artifacts/site/index.html artifacts/site/404.html
-npx serve -s artifacts/site   # any static server with a fallback to index.html; open /flow
+npx serve -s artifacts/site   # any static server with a fallback to index.html; open /flow or /data
 ```
 
 The demo's scripted agent waits between steps so the live view is watchable; `/flow?fast=1` skips
@@ -74,7 +101,7 @@ the waits. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 
-1. **Views**: data source, chart, table and stat views, an "Ask your data" demo.
+1. **Views**: data source, chart, table, stats and timeline views, an "Ask your data" demo (done).
 2. **Flow and usage**: run inspector, agent flow view with replay, AI usage page.
 3. **Live agent**: AG-UI adapter and a server sample on Agent Framework (done, tested with a scripted
    model); trying it with real models; first preview on NuGet.
