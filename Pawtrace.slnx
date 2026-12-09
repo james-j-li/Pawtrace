@@ -1,11 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Pawtrace/Pawtrace.csproj" />
+    <Project Path="src/Pawtrace.AgUi/Pawtrace.AgUi.csproj" />
   </Folder>
   <Folder Name="/site/">
     <Project Path="site/Pawtrace.Site.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Pawtrace.Tests/Pawtrace.Tests.csproj" />
+    <Project Path="tests/Pawtrace.AgUi.Tests/Pawtrace.AgUi.Tests.csproj" />
   </Folder>
 </Solution>

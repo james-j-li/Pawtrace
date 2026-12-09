@@ -11,6 +11,11 @@
     <PackageVersion Include="BlaizioNw.Browser" Version="0.1.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- JSON for the netstandard2.1 libraries (the blueprint, the AG-UI events). In a NetWasm app the
+         framework's own System.Text.Json is used; the package is only the netstandard compile surface. -->
+    <PackageVersion Include="System.Text.Json" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.1" />

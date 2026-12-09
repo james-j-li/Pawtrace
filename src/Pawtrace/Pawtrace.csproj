@@ -19,6 +19,10 @@
     <PackageReference Include="BlaizioNw.Ui" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The blueprint's JSON (AgentBlueprint.ToJson / FromJson), source-generated. -->
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+  <ItemGroup>
     <NwUiAsset Include="wwwroot/pawtrace.css" />
     <InternalsVisibleTo Include="Pawtrace.Tests" />
   </ItemGroup>

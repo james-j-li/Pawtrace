@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Pawtrace.AgUi: connects a BlaizioNw ChatSession (and so Pawtrace's flow view) to any agent that
+    speaks AG-UI (docs.ag-ui.com), such as Microsoft Agent Framework's MapAGUIServer. Its own
+    server-sent-events reader and AG-UI event model, serialized by a source-generated System.Text.Json
+    context: no reflection, as NetWasm compiles ahead of time (Microsoft's AGUI.Client does not compile
+    under NetWasm, see docs/agui-client-spike.md). netstandard2.1 like Pawtrace. Not on NuGet yet.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Pawtrace.AgUi</RootNamespace>
+    <PackageId>Pawtrace.AgUi</PackageId>
+    <Description>An AG-UI client for Pawtrace and BlaizioNw chats: streams an agent's text, tool calls, approvals, steps, usage and guardrails into a ChatSession, and loads the agent's blueprint.</Description>
+    <PackageTags>netwasm;netwasm-ui;ai;agents;ag-ui;agent-framework;observability</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pawtrace/Pawtrace.csproj" />
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pawtrace.AgUi.Tests" />
+  </ItemGroup>
+</Project>
