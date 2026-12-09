@@ -16,6 +16,12 @@ internal static partial class SiteJs
     [JSImport("resetScroll", Module)]
     public static partial void ResetScroll();
 
+    [JSImport("origin", Module)]
+    public static partial string Origin();
+
+    [JSImport("navigate", Module)]
+    public static partial void Navigate(string relativeUrl);
+
     [JSImport("guardKeyboardScroll", Module)]
     public static partial void GuardKeyboardScroll();
 }

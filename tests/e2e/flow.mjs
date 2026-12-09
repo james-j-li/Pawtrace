@@ -422,6 +422,10 @@ try {
       body: document.body.style.overflow,
       locked: document.body.hasAttribute('data-scroll-locked'),
     }));
+    // The sheet leaves before its overlay has faded out: wait for both (a stuck one still fails below).
+    const closed = () => page.waitForFunction(
+      () => !document.querySelector('[data-slot=flow-detail-sheet], [data-drawer-overlay], [data-slot=dialog-overlay]'),
+      null, { timeout: 5000 }).catch(() => {});
     check(await page.$eval('#main', (e) => getComputedStyle(e).overflowY) === 'clip', `${at}: the page's main is not clipped`);
 
     // (a) Typed with the keyboard, sent; the approval waits; Flow, then Chat, then Approve.
@@ -492,7 +496,7 @@ try {
       } else {
         await page.keyboard.press('Escape');
       }
-      await page.waitForSelector('[data-slot=flow-detail-sheet]', { state: 'detached', timeout: 5000 }).catch(() => {});
+      await closed();
       const left = await overlays();
       check(left.left === 0 && left.body !== 'hidden' && !left.locked, `${at}: closing the sheet (${how}) left ${JSON.stringify(left)}`);
     }
@@ -510,7 +514,7 @@ try {
         await page.waitForTimeout(16);
       }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await page.waitForSelector('[data-slot=flow-detail-sheet]', { state: 'detached', timeout: 5000 }).catch(() => {});
+      await closed();
       const left = await overlays();
       check(left.left === 0 && left.body !== 'hidden' && !left.locked, `${at}: closing the sheet (swipe) left ${JSON.stringify(left)}`);
     }

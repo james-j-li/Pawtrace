@@ -532,9 +532,17 @@ public static class AgUiResponder
             switch (e.Name)
             {
                 case PawtraceEvents.Usage when Read(e.Value, AgUiJson.Default.PawtraceUsageValue) is { } usage:
+                {
                     leg.PawtraceUsage = true;
+
+                    // A finished model call. MAF does not say when a model call starts, so the step starts
+                    // and ends when its usage arrives: it counts the call and its tokens, not its duration.
+                    var id = "model-" + (++_stepCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    yield return ChatUpdate.StepStarted(id, ChatRunStepKind.Model, usage.Model is { Length: > 0 } model ? model : "Model", parentId: e.SubagentRunId);
+                    yield return ChatUpdate.StepEnded(id, inputTokens: usage.InputTokens, outputTokens: usage.OutputTokens);
                     yield return ChatUpdate.Usage(usage.Model, usage.InputTokens, usage.OutputTokens, usage.CachedInputTokens);
                     break;
+                }
 
                 case PawtraceEvents.Guardrail when Read(e.Value, AgUiJson.Default.PawtraceGuardrailValue) is { Name.Length: > 0 } check:
                 {

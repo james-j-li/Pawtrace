@@ -47,6 +47,8 @@ jobs:
 
       - run: dotnet build Pawtrace.slnx
       - run: dotnet test tests/Pawtrace.Tests --no-build
+      # The AG-UI adapter, also against the server sample on Microsoft Agent Framework (scripted model).
+      - run: dotnet test tests/Pawtrace.AgUi.Tests --no-build
 
       - name: Publish the site
         run: |
@@ -54,7 +56,8 @@ jobs:
           cp artifacts/site/index.html artifacts/site/404.html
 
       # The browser checks (tests/e2e, every script but the shared serve.mjs). A FAIL line becomes an
-      # annotation on the run.
+      # annotation on the run. live.mjs starts the server sample (built above, scripted model, no key)
+      # and drives the site's live mode against it.
       - name: Install Playwright
         run: |
           npm install --no-save --no-package-lock playwright@1

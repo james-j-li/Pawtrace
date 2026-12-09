@@ -114,6 +114,10 @@ public class ResponderTests
         Assert.Equal(150, run.InputTokens);
         Assert.Equal(10, run.OutputTokens);
         Assert.Equal(20, run.CachedInputTokens);
+        var models = run.Steps.Where(s => s.Kind == ChatRunStepKind.Model).ToList();
+        Assert.Equal(2, models.Count);
+        Assert.All(models, m => Assert.Equal((ChatRunStepStatus.Done, "gpt"), (m.Status, m.Name)));
+        Assert.Equal((100L, 7L), (models[0].InputTokens, models[0].OutputTokens));
         var pii = Assert.Single(run.Steps, s => s.Name == "PII filter");
         Assert.Equal((ChatRunStepKind.Custom, ChatRunStepStatus.Done, "Hi", "Nothing to mask."), (pii.Kind, pii.Status, pii.Input, pii.Output));
         Assert.Equal(ChatRunStepStatus.Error, Assert.Single(run.Steps, s => s.Name == "Prompt-injection check").Status);

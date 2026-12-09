@@ -9,6 +9,17 @@ export function query(name) {
   return new URLSearchParams(location.search).get(name) ?? '';
 }
 
+// This page's origin ("https://james-j-li.github.io"), for the CORS hint of the live demo.
+export function origin() {
+  return location.origin;
+}
+
+// Loads a page of the site afresh (relative to <base href>): the demo switches between the scripted and
+// a live agent this way.
+export function navigate(relativeUrl) {
+  location.assign(new URL(relativeUrl, document.baseURI).href);
+}
+
 // A page that fits the screen (the /flow demo) has nothing to scroll, yet Safari on an iPhone can leave it
 // offset once its keyboard has closed: taps then land beside what they aim at. Back to the top, now and
 // again once the keyboard has gone. A page taller than the screen is left alone.
