@@ -2,11 +2,10 @@
   The demo site's stylesheet (site/wwwroot/site.tw.css): BlaizioNw's whole library sheet, Pawtrace's
   classes and the site's, compiled together so every utility is in Tailwind's own order (the reason is
   in BlaizioNw's styles/site.input.css). generated/blaizio.input.css is BlaizioNw's styles/input.css with
-  its paths pointed into the submodule (build.mjs).
+  its paths pointed into the submodule (build.mjs). pawtrace.source.css is what any host imports for
+  Pawtrace (its rules, and @source lines for its components, views and demos).
 */
 @import "./generated/blaizio.input.css";
-@import "./pawtrace.components.css";
+@import "./pawtrace.source.css";
 
-@source "../src/Pawtrace/**/*.cs";
-@source "../src/Pawtrace.Views/**/*.cs";
 @source "../site/**/*.cs";

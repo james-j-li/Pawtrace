@@ -1,0 +1,19 @@
+/*
+  Pawtrace for a host's Tailwind build: an app (or a website, as BlaizioNw's) that compiles one sheet
+  from its own sources and BlaizioNw's, with Pawtrace as a submodule, imports this file after
+  BlaizioNw's input:
+
+    @import "<blaizio>/styles/input.css";            (BlaizioNw's Tailwind input)
+    @import "<pawtrace>/styles/pawtrace.source.css";  (this file)
+
+  It brings Pawtrace's own rules (the live state's motion, the view cards, the details sheet, the
+  demos' quick prompts) and lets Tailwind scan Pawtrace's sources: the components, the views and the
+  demos. Paths are relative to this file, so it works from wherever Pawtrace sits. Pawtrace's own site
+  does the same (site.input.css).
+*/
+@import "./pawtrace.components.css";
+@import "./pawtrace.demos.css";
+
+@source "../src/Pawtrace/**/*.cs";
+@source "../src/Pawtrace.Views/**/*.cs";
+@source "../samples/Pawtrace.Demos/**/*.cs";

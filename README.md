@@ -97,7 +97,9 @@ npx serve -s artifacts/site   # any static server with a fallback to index.html;
 ```
 
 The demo's scripted agent waits between steps so the live view is watchable; `/flow?fast=1` skips
-the waits. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+the waits. The demos themselves are a small library, `samples/Pawtrace.Demos`, so another site can show
+them too: [BlaizioNw's website](https://james-j-li.github.io/blaizio-netwasm/) does. More in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 

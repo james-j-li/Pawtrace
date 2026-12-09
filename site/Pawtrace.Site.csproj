@@ -1,5 +1,6 @@
 <Project Sdk="NetWasm.Sdk">
-  <!-- The demo site: a landing page and /flow, a scripted support agent beside the agent debugger.
+  <!-- The demo site: a landing page, /flow (a scripted support agent beside the agent debugger) and
+       /data (a scripted analyst that answers with views); the demos are samples/Pawtrace.Demos.
        Published to GitHub Pages by .github/workflows/pages.yml. -->
   <PropertyGroup>
     <TargetFramework>net10.0-netwasm</TargetFramework>
@@ -19,6 +20,8 @@
     <ProjectReference Include="../src/Pawtrace/Pawtrace.csproj" />
     <ProjectReference Include="../src/Pawtrace.AgUi/Pawtrace.AgUi.csproj" />
     <ProjectReference Include="../src/Pawtrace.Views/Pawtrace.Views.csproj" />
+    <!-- The scripted demos (/flow, /data), shared with BlaizioNw's website. -->
+    <ProjectReference Include="../samples/Pawtrace.Demos/Pawtrace.Demos.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseBlaizioSource)' == 'true'">
     <ProjectReference Include="$(BlaizioSource)BlaizioNw.Browser/BlaizioNw.Browser.csproj" />

@@ -15,9 +15,44 @@ cd pawtrace
 # in an existing clone: git submodule update --init external/blaizio-netwasm
 ```
 
-`UseBlaizioSource` (in `Directory.Build.props`, default `false`) builds against the submodule's source
+`UseBlaizioSource` (in `Directory.Build.props`, default `false`) builds against BlaizioNw's source
 instead of the packages: pass `-p:UseBlaizioSource=true` for work that needs an unreleased BlaizioNw
-change.
+change. The source is the repository at `BlaizioSourceRoot`, by default the submodule
+(`external/blaizio-netwasm/`); `-p:BlaizioSourceRoot=../blaizio-netwasm/` uses a clone beside this one.
+
+## The demos in another site
+
+The scripted demos are a library of their own, `samples/Pawtrace.Demos` (not packed):
+`SupportAgentDemo.Render(options)` (the agent flow demo) and `DataAnalystDemo.Render(options)` ("Ask
+your data") each return the chat beside the debugger, which fills the box it is placed in. `DemoOptions`
+says how: `FullHeight` (the demo is the page, or `false`: it is embedded under the page's own `h1`),
+`HowItWorksHref` (a route or an absolute URL for the note's link; none by default), `Fast`,
+`Breakpoint` (where chat and flow sit side by side), `ChatSize` and `ChatMaxWidth` (0 for a demo in a
+content area narrower than the screen), `OnPaneChange`. This site's `/flow` and `/data` are
+two such hosts; BlaizioNw's website is another, with Pawtrace as a submodule in its `external/pawtrace`.
+
+A host that has BlaizioNw's source itself builds Pawtrace against it, so that one BlaizioNw is compiled:
+a `pawtrace.host.props` in any folder above Pawtrace's is imported by Pawtrace's `Directory.Build.props`
+before anything else, and sets
+
+```xml
+<Project>
+  <PropertyGroup>
+    <UseBlaizioSource>true</UseBlaizioSource>
+    <BlaizioSourceRoot>$(MSBuildThisFileDirectory)../</BlaizioSourceRoot>  <!-- the host's root -->
+  </PropertyGroup>
+</Project>
+```
+
+Its site then references `src/Pawtrace`, `src/Pawtrace.Views` and `samples/Pawtrace.Demos` as projects
+(Pawtrace's own submodule need not be checked out). For the styles, its Tailwind input imports
+Pawtrace's after BlaizioNw's; `styles/pawtrace.source.css` brings Pawtrace's rules and the `@source`
+lines for its components, views and demos:
+
+```css
+@import "<blaizio-netwasm>/styles/input.css";
+@import "<pawtrace>/styles/pawtrace.source.css";
+```
 
 ## Run what CI runs
 
@@ -48,3 +83,5 @@ cd styles && pnpm install && pnpm build
 - Logic that can be tested without a DOM (mapping a run to the flow, layout, replay) lives apart from
   rendering and has unit tests. Behaviour that needs a browser gets a check in `tests/e2e/`.
 - Motion stops under `prefers-reduced-motion`; colour is never the only signal.
+- On a touch screen (`pointer-coarse:`) every control of the components and the demos is at least 44px
+  in both directions.

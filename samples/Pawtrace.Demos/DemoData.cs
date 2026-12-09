@@ -6,9 +6,9 @@ using System.Globalization;
 using NetWasm.UI.Reactive;
 using Pawtrace.Data;
 
-namespace Site;
+namespace Pawtrace.Demos;
 
-internal static class DemoData
+public static class DemoData
 {
     public const string Sensor = "cold_room";
     public const string Regions = "regions";

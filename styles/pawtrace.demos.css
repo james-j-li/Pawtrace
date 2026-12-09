@@ -1,0 +1,18 @@
+/*
+  The rules of the demos (samples/Pawtrace.Demos) that utilities cannot say. Unlayered, as the site's
+  own sheet was: the fade's room at the end (padding-inline-end) must win over the row's px-3.
+*/
+
+/* The quick prompts on a phone: one row that scrolls sideways; its end fades as a hint that there is
+   more. The mask is a shape (opaque to transparent), not a colour. */
+@media (width < 40rem) {
+  .pt-quick-prompts {
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    padding-inline-end: 2rem;
+  }
+  .pt-quick-prompts::-webkit-scrollbar {
+    display: none;
+  }
+}

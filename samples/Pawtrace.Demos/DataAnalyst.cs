@@ -10,9 +10,9 @@ using Pawtrace;
 using Pawtrace.Data;
 using Pawtrace.Views;
 
-namespace Site;
+namespace Pawtrace.Demos;
 
-internal static class DataAnalyst
+public static class DataAnalyst
 {
     public const string Model = "demo-model-large";
 

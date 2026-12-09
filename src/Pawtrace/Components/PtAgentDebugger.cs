@@ -34,7 +34,7 @@ public sealed class PtAgentDebugger : Component
     internal const string RootClasses = "pt-agent-debugger flex min-w-0 flex-col gap-3";
 
     // A touch screen's tabs are at least 40px tall.
-    internal const string TriggerClasses = "pointer-coarse:min-h-10 pointer-coarse:px-3";
+    internal const string TriggerClasses = "pointer-coarse:min-h-11 pointer-coarse:px-3";
 
     protected override Node Build()
     {
