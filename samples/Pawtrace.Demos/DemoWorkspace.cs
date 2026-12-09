@@ -44,6 +44,13 @@ public sealed class DemoOptions
     /// <summary>The chat's share of a wide screen, in percent (32 by default).</summary>
     public double ChatSize { get; set; } = 32;
 
+    /// <summary>
+    /// The widest the chat starts, in CSS pixels, measured against the viewport (480 by default; see
+    /// <see cref="PtAgentWorkspace.ChatMaxWidth"/>). 0 keeps <see cref="ChatSize"/>: right for a demo in a
+    /// content area narrower than the viewport.
+    /// </summary>
+    public double ChatMaxWidth { get; set; } = 480;
+
     /// <summary>What goes above the note over the flow, if anything (Pawtrace's site: its live-agent bar).</summary>
     public Func<Node>? Toolbar { get; set; }
 }
@@ -121,12 +128,19 @@ public static class DemoWorkspace
                 {
                     Variant = ButtonVariant.Ghost,
                     Size = ButtonSize.Sm,
-                    Attributes = [Id("chat-new"), Class("shrink-0 pointer-coarse:h-10")],
+                    Attributes = [Id("chat-new"), Class("shrink-0 pointer-coarse:h-11")],
                     OnClick = session.Clear,
                     ChildContent = new Slot(() => "New chat"),
                 },
             }),
-            Attributes = [Id("chat")],
+            // A suggestion longer than a narrow chat wraps (the button's own whitespace-nowrap otherwise
+            // wins over BzChat's whitespace-normal, and the text runs out of the pane). On a touch screen
+            // Approve and Reject are 44px tall, as every other control of the demo.
+            Attributes =
+            [
+                Id("chat"),
+                Class("[&_[data-slot=chat-suggestions]>button]:whitespace-normal pointer-coarse:[&_[data-slot=approval-actions]_button]:h-11 pointer-coarse:[&_[data-slot=approval-actions]_button]:px-4"),
+            ],
         }.Render();
 
         // The scenarios stay one press away once the chat has messages (its own suggestions only show
@@ -173,6 +187,7 @@ public static class DemoWorkspace
             Pane = pane,
             Breakpoint = options.Breakpoint,
             ChatSize = options.ChatSize,
+            ChatMaxWidth = options.ChatMaxWidth,
             OnPaneChange = options.OnPaneChange,
             Chat = new Slot(() => Chat()),
             AbovePrompt = new Slot(() => When(() => session.Messages.Value.Count > 0, QuickPrompts)),

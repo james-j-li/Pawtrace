@@ -31,7 +31,7 @@ public sealed class PtRunInspector : Component
 
     internal const string RowClasses =
         "grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,7rem)_minmax(0,1fr)_3.75rem] items-center gap-3 rounded-md px-2 py-1.5 text-start text-xs outline-none " +
-        "transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 @md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4.5rem] pointer-coarse:min-h-10";
+        "transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 @md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4.5rem] pointer-coarse:min-h-11";
 
     protected override Node Build()
     {

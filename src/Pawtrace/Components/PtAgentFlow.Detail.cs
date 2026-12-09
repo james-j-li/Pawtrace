@@ -15,7 +15,7 @@ public sealed partial class PtAgentFlow
 
     internal const string ChipClasses =
         "inline-flex h-7 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs outline-none " +
-        "transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:snap-start pointer-coarse:h-10 pointer-coarse:px-2.5";
+        "transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:snap-start pointer-coarse:h-11 pointer-coarse:px-2.5";
 
     // Below sm the strip is one row that scrolls sideways inside itself (snapping to the chips, the
     // end fading out, see .pt-step-strip); wider, the chips wrap.
@@ -326,7 +326,7 @@ public sealed partial class PtAgentFlow
                     Variant = ButtonVariant.Ghost,
                     Size = ButtonSize.IconXs,
                     OnClick = () => view.Select(null),
-                    Attributes = [Attr("data-slot", "flow-detail-close"), Attr("aria-label", "Close details"), Class("-me-1 shrink-0 pointer-coarse:size-10")],
+                    Attributes = [Attr("data-slot", "flow-detail-close"), Attr("aria-label", "Close details"), Class("-me-1 shrink-0 pointer-coarse:size-11")],
                     ChildContent = new Slot(() => Icon(BzGlyphs.X, "size-3.5")),
                 }),
             Div(Attr("data-slot", "flow-detail-built"), Class("flex min-w-0 flex-col gap-2"),

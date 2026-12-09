@@ -27,7 +27,8 @@ The scripted demos are a library of their own, `samples/Pawtrace.Demos` (not pac
 your data") each return the chat beside the debugger, which fills the box it is placed in. `DemoOptions`
 says how: `FullHeight` (the demo is the page, or `false`: it is embedded under the page's own `h1`),
 `HowItWorksHref` (a route or an absolute URL for the note's link; none by default), `Fast`,
-`Breakpoint` (where chat and flow sit side by side), `OnPaneChange`. This site's `/flow` and `/data` are
+`Breakpoint` (where chat and flow sit side by side), `ChatSize` and `ChatMaxWidth` (0 for a demo in a
+content area narrower than the screen), `OnPaneChange`. This site's `/flow` and `/data` are
 two such hosts; BlaizioNw's website is another, with Pawtrace as a submodule in its `external/pawtrace`.
 
 A host that has BlaizioNw's source itself builds Pawtrace against it, so that one BlaizioNw is compiled:
@@ -82,3 +83,4 @@ cd styles && pnpm install && pnpm build
 - Logic that can be tested without a DOM (mapping a run to the flow, layout, replay) lives apart from
   rendering and has unit tests. Behaviour that needs a browser gets a check in `tests/e2e/`.
 - Motion stops under `prefers-reduced-motion`; colour is never the only signal.
+- On a touch screen (`pointer-coarse:`) every control is at least 44px in both directions.

@@ -236,7 +236,7 @@ public sealed class PtAgentWorkspace : Component
                     Attributes =
                     [
                         Attr("data-slot", "workspace-switch"),
-                        Class("h-10 w-full max-w-sm *:h-9 *:flex-1 pointer-coarse:h-11 pointer-coarse:*:h-10"),
+                        Class("h-10 w-full max-w-sm *:h-9 *:flex-1 pointer-coarse:h-12 pointer-coarse:*:h-11"),
                     ],
                 });
 
@@ -304,7 +304,7 @@ public sealed class PtAgentWorkspace : Component
         Attr("data-slot", "workspace-status"),
         Attr("data-tone", () => state.Value.Tone),
         Attr("aria-label", () => state.Value.Status + ". Show the flow"),
-        Class("mb-2 inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-full border border-border bg-card ps-3.5 pe-2.5 text-xs font-medium text-card-foreground shadow-sm outline-none " +
+        Class("mb-2 inline-flex h-10 pointer-coarse:h-11 max-w-full min-w-0 items-center gap-2 rounded-full border border-border bg-card ps-3.5 pe-2.5 text-xs font-medium text-card-foreground shadow-sm outline-none " +
             "transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"),
         OnClick(workspace.ShowFlow),
         PtAgentFlow.Swap(() => state.Value.Tone, tone => tone switch

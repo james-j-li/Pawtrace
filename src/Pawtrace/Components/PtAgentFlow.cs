@@ -150,7 +150,7 @@ public sealed partial class PtAgentFlow : Component
             Attr("type", "button"),
             Attr("data-slot", "flow-status-answer"),
             Class("inline-flex h-9 max-w-full min-w-0 items-center gap-2 rounded-full border border-primary/40 bg-primary/10 ps-2.5 pe-2 text-sm font-medium text-foreground outline-none " +
-                "transition-colors hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:h-10"),
+                "transition-colors hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:h-11"),
             OnClick(() => workspace?.ShowChat()),
             Icon(PtIcons.Hand, "size-4 shrink-0 text-primary"),
             Span(Attr("data-slot", "flow-status-text"), Class("min-w-0 truncate"), Text(() => view.State.Value.Status)),
@@ -192,7 +192,7 @@ public sealed partial class PtAgentFlow : Component
                 [
                     Attr("data-slot", "flow-replay-play"),
                     Attr("aria-label", () => view.Playing.Value ? "Pause replay" : "Play replay"),
-                    Class("pointer-coarse:size-10"),
+                    Class("pointer-coarse:size-11"),
                 ],
                 ChildContent = new Slot(() => Swap(
                     () => view.Playing.Value ? "pause" : "play",
@@ -219,7 +219,7 @@ public sealed partial class PtAgentFlow : Component
                 Value = view.Speed,
                 Small = true,
                 Label = "Replay speed",
-                Attributes = [Attr("data-slot", "flow-replay-speed"), Class("pointer-coarse:h-11 pointer-coarse:*:h-10 pointer-coarse:*:min-w-10")],
+                Attributes = [Attr("data-slot", "flow-replay-speed"), Class("pointer-coarse:h-12 pointer-coarse:*:h-11 pointer-coarse:*:min-w-11")],
             }),
         () => Div(Class("hidden")));
 
