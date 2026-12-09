@@ -75,7 +75,8 @@ async function open(path, viewport, { phone = false, dark = false, expectErrors 
   return { page, context, errors, expectErrors };
 }
 
-const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, name) }); };
+// The wait lets a tap's highlight fade first, so the shot shows the page at rest.
+const shot = async (page, name) => { if (shots) { await page.waitForTimeout(600); await page.screenshot({ path: join(shots, name) }); } };
 const press = (page, phone, selector) => (phone ? page.tap(selector) : page.click(selector));
 
 try {

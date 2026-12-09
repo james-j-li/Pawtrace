@@ -114,6 +114,6 @@ internal static class LiveAgent
                 }),
             P(Class("text-xs text-pretty text-muted-foreground"),
                 "An agent that speaks AG-UI and serves its blueprint at /blueprint, such as the server sample: ",
-                Code(Class("font-mono break-all"), "dotnet run --project samples/Pawtrace.Sample.Server"), "."));
+                Code(Class("font-mono break-words"), "dotnet run --project samples/Pawtrace.Sample.Server"), "."));
     }
 }

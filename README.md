@@ -6,7 +6,9 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 
 > **Status: early preview.** The agent flow view (`PtAgentFlow`, live state and replay), the run
 > inspector (`PtRunInspector`) and the debugger that holds both (`PtAgentDebugger`) work, with a demo
-> site. Pawtrace itself is not on NuGet yet. It builds on the BlaizioNw 0.1.0 packages. APIs will change.
+> site. `Pawtrace.AgUi` connects them to a real agent over AG-UI, and a server sample on Microsoft
+> Agent Framework shows it end to end. Nothing is on NuGet yet. It builds on the BlaizioNw 0.1.0
+> packages. APIs will change.
 
 ## What it will contain
 
@@ -16,7 +18,7 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 | Agent flow view | A live graph of a run: where the agent is now, what each step returned, how steps nest. Replay a finished run with a scrubber. |
 | Run inspector | A waterfall of the steps in one reply, with tokens, input and output per step. |
 | AI usage page | Tokens, cost and latency across all runs, by model, with a filterable list of every run. |
-| AG-UI adapter | Connects the chat to any agent that speaks the AG-UI protocol. |
+| AG-UI adapter (`Pawtrace.AgUi`, works) | Connects the chat and the flow to any agent that speaks the AG-UI protocol, approvals included, and loads the agent's blueprint from the server. |
 
 The library holds no model SDK, key or endpoint. Your server talks to the model.
 
@@ -35,10 +37,22 @@ need the big-data chart and the grid.
 ## With your agent
 
 Your agent runs on your server; Pawtrace runs in the browser and only receives a stream of events.
-[Using Pawtrace with Microsoft Agent Framework](docs/agent-framework.md) shows an agent on Azure AI
-Foundry served over AG-UI, the browser code that turns the stream into the chat and the flow, and how
-Agent Framework's tools, approvals and steps map onto Pawtrace. The demo site's
-`/how-it-works` page gives the short version.
+
+```sh
+dotnet run --project samples/Pawtrace.Sample.Server   # the support agent on Agent Framework, no key needed
+```
+
+Then open the demo's `/flow?agent=http://localhost:5179`, or press **Connect to your agent** above the
+flow. [The server sample](samples/Pawtrace.Sample.Server/README.md) also runs on Azure AI Foundry,
+Azure OpenAI or OpenAI. [Using Pawtrace with Microsoft Agent Framework](docs/agent-framework.md) covers:
+
+- Pawtrace.AgUi's API;
+- the blueprint JSON and the two custom events (`pawtrace.usage`, `pawtrace.guardrail`);
+- how the events map;
+- what Agent Framework really sends, which differs from its docs in places;
+- what is verified and what is not.
+
+The demo site's `/how-it-works` page gives the short version.
 
 ## Run it locally
 
@@ -49,6 +63,7 @@ git clone --recurse-submodules https://github.com/james-j-li/pawtrace
 cd pawtrace
 dotnet build Pawtrace.slnx
 dotnet test tests/Pawtrace.Tests
+dotnet test tests/Pawtrace.AgUi.Tests    # the adapter, also against the server sample
 dotnet publish site -c Release -o artifacts/site
 cp artifacts/site/index.html artifacts/site/404.html
 npx serve -s artifacts/site   # any static server with a fallback to index.html; open /flow
@@ -61,7 +76,8 @@ the waits. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 1. **Views**: data source, chart, table and stat views, an "Ask your data" demo.
 2. **Flow and usage**: run inspector, agent flow view with replay, AI usage page.
-3. **Live agent**: AG-UI adapter, a server sample with a real model, first preview on NuGet.
+3. **Live agent**: AG-UI adapter and a server sample on Agent Framework (done, tested with a scripted
+   model); trying it with real models; first preview on NuGet.
 
 The tasks are tracked in this repository's issues.
 

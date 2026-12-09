@@ -9,7 +9,8 @@ public static class PawtraceEvents
 {
     /// <summary>
     /// One model call's tokens: <c>{"model": "gpt-4o-mini", "inputTokens": 1240, "outputTokens": 96,
-    /// "cachedInputTokens": 0}</c>. Becomes <c>ChatUpdate.Usage</c>. When a run sends any, the usage
+    /// "cachedInputTokens": 0}</c>. Becomes a finished Model step (the call is counted on the agent's
+    /// node) and <c>ChatUpdate.Usage</c>. When a run sends any, the usage
     /// totals on AG-UI's RUN_FINISHED are not counted again.
     /// </summary>
     public const string Usage = "pawtrace.usage";
