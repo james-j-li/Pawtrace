@@ -144,6 +144,26 @@ public static class HowItWorksPage
                             RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => Link("/data", Splat(p.Attributes, "pointer-coarse:h-11"), Attr("id", "how-open-data"),
                                 "Ask your data", new BzIcon { Icon = SiteIcons.ArrowRight, Attributes = [Class("size-4")] })),
                         }))),
+            Section(Attr("aria-labelledby", "usage-title"), Attr("data-slot", "how-usage"), Class("mx-auto max-w-5xl px-5 pb-14 sm:px-6"),
+                Div(Class("flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground sm:flex-row sm:items-center"),
+                    Div(Class("flex min-w-0 flex-1 flex-col gap-1"),
+                        H2(Id("usage-title"), Class("text-base font-medium"), "AI usage"),
+                        P(Class("text-sm text-pretty text-muted-foreground"),
+                            "PtRunRecorder.Attach(session, store, pricing, agentName) saves every finished run (tokens and cost per model, how it ended, its steps) " +
+                            "into a run store: in memory, or your server's behind five endpoints (HttpChatRunStore). PtAiUsage shows tokens, cost, errors and latency " +
+                            "over them, by model and agent, against the period before, and opens any run in the waterfall and the flow.")),
+                    Div(Class("flex flex-wrap gap-2"),
+                        new BzButton
+                        {
+                            Variant = ButtonVariant.Outline,
+                            RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => A(Href(Links.UsageGuide), Attr("target", "_blank"), Attr("rel", "noopener"), Attr("id", "read-usage-guide"), Splat(p.Attributes, "pointer-coarse:h-11"),
+                                new BzIcon { Icon = SiteIcons.Book, Attributes = [Class("size-4")] }, "Usage guide")),
+                        },
+                        new BzButton
+                        {
+                            RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => Link("/usage", Splat(p.Attributes, "pointer-coarse:h-11"), Attr("id", "how-open-usage"),
+                                "AI usage", new BzIcon { Icon = SiteIcons.ArrowRight, Attributes = [Class("size-4")] })),
+                        }))),
             Section(Class("mx-auto flex max-w-5xl flex-col gap-6 px-5 pb-20 sm:px-6"),
                 Div(Class("flex flex-col gap-3 rounded-xl border border-border bg-card p-5 text-card-foreground sm:flex-row sm:items-center"),
                     Div(Class("flex min-w-0 flex-1 flex-col gap-1"),

@@ -61,12 +61,20 @@ public class ViewRenderTests
     private static async Task<TestRenderer> Ready(object spec)
     {
         var r = Render(new PtChatView { Spec = spec, Source = Source() });
-        await Settle(r, () => r.Find("[data-slot=pt-view]").GetAttribute("data-state") != "loading");
-        return r;
+        try
+        {
+            await Settle(r, () => r.FindAll("[data-slot=pt-view]").FirstOrDefault()?.GetAttribute("data-state") is { } state && state != "loading");
+            return r;
+        }
+        catch
+        {
+            r.Dispose();
+            throw;
+        }
     }
 
     [Fact]
-    public async Task A_small_chart_resolves_its_data_and_draws_the_svg_chart()
+    public void A_small_chart_resolves_its_data_and_draws_the_svg_chart() => OneThread.Run(async () =>
     {
         using var r = await Ready(new ChartSpec { Title = "Revenue by day", Dataset = "orders", X = "day", Y = ["revenue"], Kind = ChartKind.Bar });
         Assert.Equal("ready", r.Find("[data-slot=pt-view]").GetAttribute("data-state"));
@@ -77,19 +85,19 @@ public class ViewRenderTests
         Assert.Equal("Day", r.Find("[data-slot=pt-chart-x-label]").Text);
         Assert.Single(r.FindAll("[data-slot=pt-view-copy]"));
         Assert.Single(r.FindAll("[data-slot=pt-view-expand]"));
-    }
+    });
 
     [Fact]
-    public async Task A_chart_of_many_points_uses_the_big_data_plot()
+    public void A_chart_of_many_points_uses_the_big_data_plot() => OneThread.Run(async () =>
     {
         using var r = await Ready(new ChartSpec { Dataset = "sensor", X = "time", Y = ["value"] });
         Assert.Equal("plot", r.Find("[data-slot=pt-chart]").GetAttribute("data-renderer"));
         Assert.Equal("5000", r.Find("[data-slot=pt-chart]").GetAttribute("data-points"));
         Assert.Single(r.FindAll("[data-slot=plot]"));
-    }
+    });
 
     [Fact]
-    public async Task A_failed_check_renders_a_compact_error_card_that_names_the_reason()
+    public void A_failed_check_renders_a_compact_error_card_that_names_the_reason() => OneThread.Run(async () =>
     {
         using (var r = await Ready(new ChartSpec { Title = "Signups", Dataset = "orders", X = "day", Y = ["signups"] }))
         {
@@ -109,15 +117,15 @@ public class ViewRenderTests
         Assert.Equal("error", given.Find("[data-slot=pt-view]").GetAttribute("data-state"));
         Assert.Equal("chart", given.Find("[data-slot=pt-view]").GetAttribute("data-kind"));
         Assert.Equal("Weekly signups", given.Find("[data-slot=pt-view-title]").Text);
-    }
+    });
 
     [Fact]
-    public async Task A_table_draws_the_data_grid_with_the_specs_columns()
+    public void A_table_draws_the_data_grid_with_the_specs_columns() => OneThread.Run(async () =>
     {
         using var r = await Ready(new TableSpec { Dataset = "orders", Columns = ["region", "revenue"], Sort = new TableSort { Column = "revenue", Descending = true } });
         Assert.Single(r.FindAll("[data-slot=pt-table]"));
         Assert.Equal("3 rows · Orders", r.Find("[data-slot=pt-view-meta]").Text);
-    }
+    });
 
     [Fact]
     public void Stats_draw_up_to_four_figures_with_signed_changes()
@@ -161,7 +169,7 @@ public class ViewRenderTests
     }
 
     [Fact]
-    public async Task Registering_puts_every_kind_on_a_chat_views_registry()
+    public void Registering_puts_every_kind_on_a_chat_views_registry() => OneThread.Run(async () =>
     {
         var views = PawtraceViews.Register(new ChatViews(), Source());
         foreach (var kind in new[] { ViewKinds.Chart, ViewKinds.Table, ViewKinds.Stats, ViewKinds.Timeline, ViewKinds.Error })
@@ -172,7 +180,7 @@ public class ViewRenderTests
         using var r = Render(new BzChatView { Part = new ViewPart(ViewKinds.Stats, new StatSpec { Stats = [new StatItem { Label = "A", Value = 1 }] }), Views = views });
         Assert.Single(r.FindAll("[data-slot=pt-view]"));
         await Task.CompletedTask;
-    }
+    });
 
     [Fact]
     public void Copy_data_writes_the_views_data_as_csv()

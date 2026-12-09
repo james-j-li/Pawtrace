@@ -1,8 +1,10 @@
 // The sample's web app: the agent over AG-UI at POST /agent, its blueprint at GET /blueprint, its
-// datasets at GET /datasets/{id}, a health check at GET /health, and CORS for the Pawtrace site's origin. Built here rather than in Program.cs
-// so the integration tests can start it in-process.
+// datasets at GET /datasets/{id}, a run store for the AI usage page at /runs (see RunEndpoints), a
+// health check at GET /health, and CORS for the Pawtrace site's origin. Built here rather than in
+// Program.cs so the integration tests can start it in-process.
 using AGUI.Server;
 using Pawtrace.Data;
+using Pawtrace.Usage;
 using Microsoft.Extensions.AI;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 
@@ -20,6 +22,9 @@ public static class SampleServer
 
         var setup = ModelSetup.From(builder.Configuration);
         builder.Services.AddAGUIServer();
+        // The runs the usage page shows: kept in memory while the server runs (a real app keeps them in
+        // its database, behind the same endpoints).
+        builder.Services.AddSingleton<IChatRunStore>(new InMemoryChatRunStore());
         // The Pawtrace custom events must be known to the JSON options: the AG-UI server writes each
         // agent update it maps into the event's rawEvent.
         builder.Services.ConfigureHttpJsonOptions(o => AIJsonUtilities.AddAIContentType(o.SerializerOptions, typeof(PawtraceEventContent), "pawtraceEvent"));
@@ -70,6 +75,7 @@ public static class SampleServer
             var dataset = await SupportAgent.Data.GetAsync(id, ct);
             return Results.Text(ChatDatasetJson.Write(dataset), "application/json");
         });
+        app.MapRunEndpoints("/runs", app.Services.GetRequiredService<IChatRunStore>());
         // The stream options (endpoint metadata, which MapAGUIServer reads) write the Pawtrace contents
         // as CUSTOM events.
         app.MapAGUIServer("/agent", agent).WithMetadata(PawtraceEventContent.Register(new AGUIStreamOptions()));

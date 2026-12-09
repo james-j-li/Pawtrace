@@ -53,6 +53,12 @@ public sealed class DemoOptions
 
     /// <summary>What goes above the note over the flow, if anything (Pawtrace's site: its live-agent bar).</summary>
     public Func<Node>? Toolbar { get; set; }
+
+    /// <summary>
+    /// Where the demo's finished runs are recorded (priced with <see cref="UsageData.Pricing"/>), so the
+    /// AI usage demo shows them: <see cref="UsageData.Store"/> by default; null records nothing.
+    /// </summary>
+    public Pawtrace.Usage.IChatRunStore? RunStore { get; set; } = UsageData.Store;
 }
 
 /// <summary>What a demo puts into the shared workspace: its prompts, its datasets and its intro.</summary>
@@ -87,6 +93,10 @@ public static class DemoWorkspace
         }
 
         var session = new ChatSession(responder);
+        if (options.RunStore is { } runStore)
+        {
+            Pawtrace.Usage.PtRunRecorder.Attach(session, runStore, UsageData.Pricing, blueprint.Name);
+        }
 
         // The run the debugger shows: a reply picked from the chat, else the latest (live).
         var picked = new Signal<ChatRun?>(null);
@@ -206,7 +216,7 @@ public static class DemoWorkspace
             return Spread();
         }
 
-        const string Classes = "font-medium text-foreground underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
+        const string Classes = "font-medium text-foreground underline underline-offset-4 pointer-coarse:inline-block pointer-coarse:py-3.5 pointer-coarse:-my-3.5";
         return href.StartsWith("http://", StringComparison.Ordinal) || href.StartsWith("https://", StringComparison.Ordinal)
             ? A(Href(href), Attr("target", "_blank"), Attr("rel", "noopener"), Attr("id", "demo-how-it-works"), Class(Classes), label)
             : Link(href, Attr("id", "demo-how-it-works"), Class(Classes), label);

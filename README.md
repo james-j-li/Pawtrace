@@ -6,7 +6,7 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 
 > **Status: early preview.** The agent flow view (`PtAgentFlow`, live state and replay), the run
 > inspector (`PtRunInspector`), the debugger that holds both (`PtAgentDebugger`) and views in chat
-> (charts, tables, figures, timelines) work, with a demo site. `Pawtrace.AgUi` connects them to a real agent over AG-UI, and a server sample on Microsoft
+> (charts, tables, figures, timelines) and the AI usage page (`PtAiUsage`) work, with a demo site. `Pawtrace.AgUi` connects them to a real agent over AG-UI, and a server sample on Microsoft
 > Agent Framework shows it end to end. Nothing is on NuGet yet. It builds on the BlaizioNw 0.1.0
 > packages. APIs will change.
 
@@ -17,7 +17,7 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 | Views in chat (`Pawtrace.Views`, works) | A reply can show a chart, a table, figures or a timeline. The model picks a view kind and columns with a tool call; the rows come from your app, so a reply can chart millions of points the model never sees. |
 | Agent flow view | A live graph of a run: where the agent is now, what each step returned, how steps nest. Replay a finished run with a scrubber. |
 | Run inspector | A waterfall of the steps in one reply, with tokens, input and output per step. |
-| AI usage page | Tokens, cost and latency across all runs, by model, with a filterable list of every run. |
+| AI usage page (`PtAiUsage`, works) | Tokens, cost, errors and latency across all runs, by model, with a filterable, searchable list of every run and CSV export. One run opens in the run inspector. |
 | AG-UI adapter (`Pawtrace.AgUi`, works) | Connects the chat and the flow to any agent that speaks the AG-UI protocol, approvals included, and loads the agent's blueprint from the server. |
 
 The library holds no model SDK, key or endpoint. Your server talks to the model.
@@ -31,9 +31,9 @@ need the big-data chart and the grid.
 | Package | Repository | Holds |
 | --- | --- | --- |
 | `BlaizioNw.Ui` | blaizio-netwasm | Chat, reply parts, tool-call card, approvals, run record, view registry |
-| `Pawtrace` | this one | Datasets, view specs, their checks and tools; agent flow view, run inspector |
-| `Pawtrace.Views` | this one | Chart, table, stats and timeline views (BlaizioNw.Plot, BlaizioNw.Grid) |
-| `Pawtrace.AgUi` | this one | AG-UI adapter |
+| `Pawtrace` | this one | Datasets, view specs, their checks and tools; agent flow view, run inspector; run records and the run store |
+| `Pawtrace.Views` | this one | Chart, table, stats and timeline views, the AI usage page (BlaizioNw.Plot, BlaizioNw.Grid) |
+| `Pawtrace.AgUi` | this one | AG-UI adapter, HTTP data source and run store |
 
 ## Views in chat
 
@@ -60,6 +60,26 @@ var result = await PawtraceViewTools.Default.RunAsync("show_chart", argumentsJso
 
 The demo's `/data` page, "Ask your data", charts 1,000,000 rows made in the browser.
 [docs/views.md](docs/views.md) covers the spec JSON, the checks, the AG-UI options and the server side.
+
+## AI usage
+
+Record every reply of a chat session into a run store, then show the store on a page:
+
+```csharp
+var store = new InMemoryChatRunStore();                  // or HttpChatRunStore, or your own IChatRunStore
+using var recording = PtRunRecorder.Attach(session, store, pricing, agentName: "Support agent");
+new PtAiUsage { Store = store, Pricing = pricing, Blueprints = name => blueprint };
+```
+
+The page has eight figures with their change against the period before (runs, error rate, tokens in and
+out, cost, cost per run, p50 and p95 latency), tokens and cost stacked by model, runs, error rate and
+latency over time, the models, the slowest, costliest and failed runs, and every run in a list the store
+pages, sorts and searches, with CSV export. A run opens in the run inspector, with its flow when the
+agent's blueprint is known. On a phone it is one column and a run opens in a full-height sheet.
+
+The demo's `/usage` page makes 100,000 runs over 90 days in your browser, and the runs you make on
+`/flow` and `/data` show there too. [docs/usage.md](docs/usage.md) covers the store, its HTTP endpoints
+and JSON, and the page's parameters.
 
 ## With your agent
 
@@ -93,7 +113,7 @@ dotnet test tests/Pawtrace.Tests
 dotnet test tests/Pawtrace.AgUi.Tests    # the adapter, also against the server sample
 dotnet publish site -c Release -o artifacts/site
 cp artifacts/site/index.html artifacts/site/404.html
-npx serve -s artifacts/site   # any static server with a fallback to index.html; open /flow or /data
+npx serve -s artifacts/site   # any static server with a fallback to index.html; open /flow, /data or /usage
 ```
 
 The demo's scripted agent waits between steps so the live view is watchable; `/flow?fast=1` skips
@@ -104,7 +124,8 @@ them too: [BlaizioNw's website](https://james-j-li.github.io/blaizio-netwasm/) d
 ## Roadmap
 
 1. **Views**: data source, chart, table, stats and timeline views, an "Ask your data" demo (done).
-2. **Flow and usage**: run inspector, agent flow view with replay, AI usage page.
+2. **Flow and usage**: run inspector, agent flow view with replay, AI usage page with a run store
+   (done). Next: pinning charts to a dashboard, importing OpenTelemetry traces.
 3. **Live agent**: AG-UI adapter and a server sample on Agent Framework (done, tested with a scripted
    model); trying it with real models; first preview on NuGet.
 

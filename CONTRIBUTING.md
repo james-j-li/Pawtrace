@@ -24,12 +24,14 @@ change. The source is the repository at `BlaizioSourceRoot`, by default the subm
 
 The scripted demos are a library of their own, `samples/Pawtrace.Demos` (not packed):
 `SupportAgentDemo.Render(options)` (the agent flow demo) and `DataAnalystDemo.Render(options)` ("Ask
-your data") each return the chat beside the debugger, which fills the box it is placed in. `DemoOptions`
+your data") each return the chat beside the debugger, which fills the box it is placed in;
+`AiUsageDemo.Render(options)` returns the AI usage page over 100,000 runs made in the browser, plus the
+runs the other two record into `DemoOptions.RunStore` (`UsageData.Store` by default). `DemoOptions`
 says how: `FullHeight` (the demo is the page, or `false`: it is embedded under the page's own `h1`),
 `HowItWorksHref` (a route or an absolute URL for the note's link; none by default), `Fast`,
 `Breakpoint` (where chat and flow sit side by side), `ChatSize` and `ChatMaxWidth` (0 for a demo in a
-content area narrower than the screen), `OnPaneChange`. This site's `/flow` and `/data` are
-two such hosts; BlaizioNw's website is another, with Pawtrace as a submodule in its `external/pawtrace`.
+content area narrower than the screen), `OnPaneChange`, `RunStore`. This site's `/flow`, `/data` and `/usage` are
+three such hosts; BlaizioNw's website is another, with Pawtrace as a submodule in its `external/pawtrace`.
 
 A host that has BlaizioNw's source itself builds Pawtrace against it, so that one BlaizioNw is compiled:
 a `pawtrace.host.props` in any folder above Pawtrace's is imported by Pawtrace's `Directory.Build.props`

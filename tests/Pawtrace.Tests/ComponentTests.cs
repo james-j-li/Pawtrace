@@ -87,7 +87,7 @@ public class ComponentTests
     }
 
     [Fact]
-    public async Task A_session_s_run_lights_the_flow_and_the_waterfall()
+    public void A_session_s_run_lights_the_flow_and_the_waterfall() => OneThread.Run(async () =>
     {
         var session = new ChatSession(Agent);
         using var r = Render(new PtAgentDebugger { Blueprint = Support(), Session = session, CanvasWidth = 1100 });
@@ -104,10 +104,10 @@ public class ComponentTests
         r.Click(r.Find("[data-slot=flow-step][data-step-id=c1]"));
         Assert.Contains("delivered", r.Find("[data-slot=flow-call][data-step-id=c1] [data-slot=flow-call-output]").Text);
         Assert.Contains("1042", r.Find("[data-slot=flow-call][data-step-id=c1] [data-slot=flow-call-input]").Text);
-    }
+    });
 
     [Fact]
-    public async Task The_run_inspector_has_a_row_per_step()
+    public void The_run_inspector_has_a_row_per_step() => OneThread.Run(async () =>
     {
         var session = new ChatSession(Agent);
         using var r = Render(new PtRunInspector { Session = session });
@@ -119,10 +119,10 @@ public class ComponentTests
         Assert.Equal(3, r.FindAll("[data-slot=waterfall-row]").Count);
         r.Click(r.Find("[data-slot=waterfall-row][data-step-id=m1] button"));
         Assert.Contains("Look the order up.", r.Find("[data-slot=waterfall-detail]").Text);
-    }
+    });
 
     [Fact]
-    public async Task Selecting_a_node_marks_its_steps_in_the_strip()
+    public void Selecting_a_node_marks_its_steps_in_the_strip() => OneThread.Run(async () =>
     {
         var session = new ChatSession(Agent);
         using var r = Render(new PtAgentFlow { Blueprint = Support(), Session = session, CanvasWidth = 1100 });
@@ -134,10 +134,10 @@ public class ComponentTests
         Assert.Equal("true", r.Find("[data-slot=flow-step][data-step-id=c1]").GetAttribute("aria-pressed"));
         Assert.Equal("false", r.Find("[data-slot=flow-step][data-step-id=m1]").GetAttribute("aria-pressed"));
         Assert.Single(r.FindAll("[data-slot=flow-step-strip]"));
-    }
+    });
 
     [Fact]
-    public async Task The_workspace_holds_the_chat_and_the_debugger_and_its_pill_follows_the_run()
+    public void The_workspace_holds_the_chat_and_the_debugger_and_its_pill_follows_the_run() => OneThread.Run(async () =>
     {
         var session = new ChatSession(Agent);
         var pane = new NetWasm.UI.Reactive.Signal<string>(PtWorkspace.FlowPane);
@@ -168,5 +168,5 @@ public class ComponentTests
         r.Click(r.Find("[data-slot=workspace-status]"));
         NetWasm.UI.Reactive.Scheduler.Flush();
         Assert.Equal(PtWorkspace.FlowPane, pane.Value);
-    }
+    });
 }
