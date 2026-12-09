@@ -83,4 +83,5 @@ cd styles && pnpm install && pnpm build
 - Logic that can be tested without a DOM (mapping a run to the flow, layout, replay) lives apart from
   rendering and has unit tests. Behaviour that needs a browser gets a check in `tests/e2e/`.
 - Motion stops under `prefers-reduced-motion`; colour is never the only signal.
-- On a touch screen (`pointer-coarse:`) every control is at least 44px in both directions.
+- On a touch screen (`pointer-coarse:`) every control of the components and the demos is at least 44px
+  in both directions.
