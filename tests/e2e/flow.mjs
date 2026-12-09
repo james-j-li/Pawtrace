@@ -7,7 +7,10 @@
 // And the review fixes: the scenarios stay one press away (quick prompts), a new or picked run is shown
 // live whatever the replay said, Stop reads as stopped (not done, not failed), a rejected approval as a
 // tool that did not run, the replay slider's keys, names that never truncate on a desktop, a phone page
-// exactly as tall as the screen, the chat header's subtitle that hides rather than being cut.
+// exactly as tall as the screen, the chat header's subtitle that hides rather than being cut. And a
+// phone that must not get stuck: the focus leaves a pane that hides and the page stays at the top,
+// following a run never scrolls the page, the details sheet closes (its button, the overlay, Escape,
+// a swipe) leaving nothing behind, and on short screens the transcript keeps its room.
 // Usage (from the repo root, after publishing the site):
 //   node tests/e2e/flow.mjs artifacts/site [screenshots-dir]
 import { join } from 'node:path';
@@ -396,6 +399,143 @@ try {
     check(rows === 0, `${at}: ${rows} waterfall rows under 40px`);
     const bars = await page.$$eval('[data-slot=waterfall-bar]', (els) => Math.min(...els.map((e) => e.parentElement.getBoundingClientRect().width)));
     check(bars >= 100, `${at}: the waterfall's bars have ${bars}px`);
+    check(errors.length === 0, `${at} console errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // ---- a phone stuck after a pane switch (the iPhone report): focus, page scroll, the sheet --------
+  // Safari on an iPhone does not move the focus to a tapped button, so the prompt box kept it inside the
+  // hidden chat pane (the keyboard stayed up, and the page could be left offset once it closed). The
+  // init script below does the same here: a press on a button does not take the focus.
+  {
+    const at = 'stuck 390';
+    const { page, context, errors } = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true });
+    await page.evaluate(() => document.addEventListener('mousedown', (e) => { if (e.target.closest?.('button, [role=radio]')) e.preventDefault(); }, true));
+    const field = '[data-slot=chat-composer] textarea';
+    const settled = () => page.evaluate(() => ({
+      field: document.activeElement === document.querySelector('[data-slot=chat-composer] textarea'),
+      y: window.scrollY,
+      main: document.getElementById('main').scrollTop,
+    }));
+    const overlays = () => page.evaluate(() => ({
+      left: document.querySelectorAll('[data-slot=flow-detail-sheet], [data-drawer-overlay], [data-slot=dialog-overlay]').length,
+      body: document.body.style.overflow,
+      locked: document.body.hasAttribute('data-scroll-locked'),
+    }));
+    check(await page.$eval('#main', (e) => getComputedStyle(e).overflowY) === 'clip', `${at}: the page's main is not clipped`);
+
+    // (a) Typed with the keyboard, sent; the approval waits; Flow, then Chat, then Approve.
+    await page.tap(field);
+    await page.keyboard.type('My order #1042 arrived damaged, I want a refund');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-slot=approval] button', { timeout: 20000 });
+    check((await settled()).field, `${at}: the prompt box lost the focus before the switch (the check would prove nothing)`);
+    await page.tap('[data-slot=workspace-switch] [data-value=flow]');
+    await page.waitForSelector('[data-slot=workspace-flow][data-active=true]');
+    await page.waitForTimeout(400);
+    const afterFlow = await settled();
+    check(!afterFlow.field && afterFlow.y === 0 && afterFlow.main === 0, `${at}: after Flow, the focus or the scroll is left behind (${JSON.stringify(afterFlow)})`);
+    await page.tap('[data-slot=workspace-switch] [data-value=chat]');
+    await page.waitForSelector('[data-slot=workspace-chat][data-active=true] [data-slot=approval] button', { timeout: 5000 }).catch(() => {});
+    check(await page.isVisible('[data-slot=workspace-chat][data-active=true]'), `${at}: Chat did not come back after Flow`);
+    await page.tap('[data-slot=approval] button >> text=Approve');
+    await finished(page);
+
+    // (b) The same round trip through the status pill, after the finished run.
+    await page.waitForFunction(() => /^Done in /.test(document.querySelector('[data-slot=workspace-status-text]')?.textContent ?? ''));
+    await page.tap(field);
+    check((await settled()).field, `${at}: the prompt box did not take the focus`);
+    await page.tap('[data-slot=workspace-status]');
+    await page.waitForSelector('[data-slot=workspace-flow][data-active=true]');
+    await page.waitForTimeout(400);
+    const afterPill = await settled();
+    check(!afterPill.field && afterPill.y === 0 && afterPill.main === 0, `${at}: after the pill, the focus or the scroll is left behind (${JSON.stringify(afterPill)})`);
+    await page.tap('[data-slot=workspace-switch] [data-value=chat]');
+    await page.waitForSelector('[data-slot=workspace-chat][data-active=true]', { timeout: 5000 }).catch(() => {});
+    check(await page.isVisible('[data-slot=workspace-chat][data-active=true]'), `${at}: Chat did not come back after the pill`);
+
+    // (e) Following a live run scrolls the flow pane, never main or the page.
+    await page.evaluate(() => {
+      const main = document.getElementById('main');
+      window.__scrolled = { y: 0, main: 0 };
+      const note = () => { window.__scrolled.y = Math.max(window.__scrolled.y, window.scrollY); window.__scrolled.main = Math.max(window.__scrolled.main, main.scrollTop); };
+      window.addEventListener('scroll', note, true);
+      window.__scrollPoll = setInterval(note, 20);
+    });
+    await page.tap('[data-slot=quick-prompts] [data-scenario=refund]');
+    await page.tap('[data-slot=workspace-switch] [data-value=flow]');
+    await page.waitForFunction(() => document.querySelector('[data-slot=flow-status-text]')?.textContent === 'Waiting for approval', null, { timeout: 20000 });
+    await page.waitForTimeout(700);
+    const [flowPane, activeNode] = await Promise.all([box(page, '[data-slot=workspace-flow]'), box(page, '[data-slot=flow-node][data-node="tool:issue_refund"]')]);
+    check(activeNode.bottom > flowPane.top && activeNode.top < flowPane.bottom, `${at}: following did not bring the active node into the flow pane`);
+    const scrolled = await page.evaluate(() => { clearInterval(window.__scrollPoll); return window.__scrolled; });
+    check(scrolled.y === 0 && scrolled.main === 0, `${at}: following the run scrolled the page (${JSON.stringify(scrolled)})`);
+
+    // (c) The details sheet while the approval waits (the node shows a spinner): its close button,
+    // then the overlay, Escape and a swipe down; nothing is left behind, and Chat comes back.
+    for (const how of ['button', 'overlay', 'escape']) {
+      await page.$eval('[data-slot=flow-node][data-node="tool:issue_refund"]', (e) => e.scrollIntoView({ block: 'center' }));
+      await page.tap('[data-slot=flow-node][data-node="tool:issue_refund"]');
+      await page.waitForSelector('[data-slot=flow-detail-sheet-close]');
+      await page.waitForTimeout(600);
+      if (how === 'button') {
+        const close = await box(page, '[data-slot=flow-detail-sheet-close]');
+        const sheetBox = await box(page, '[data-slot=flow-detail-sheet]');
+        check(close.width >= 44 && close.height >= 44 && close.right > sheetBox.right - 60 && close.top < sheetBox.top + 80,
+          `${at}: the sheet's close button is not a 44px target at its top right (${JSON.stringify(close)})`);
+        check(await page.getAttribute('[data-slot=flow-detail-sheet-close]', 'aria-label') === 'Close details', `${at}: the sheet's close button has no name`);
+        check(await page.isVisible('[data-slot=flow-detail-sheet] [data-slot=flow-detail-title]') && (await page.textContent('[data-slot=flow-detail-sheet] [data-slot=flow-detail-title]')) === 'issue_refund',
+          `${at}: the sheet's title is not the node's name, shown`);
+        await page.tap('[data-slot=flow-detail-sheet-close]');
+      } else if (how === 'overlay') {
+        await page.touchscreen.tap(195, 40);
+      } else {
+        await page.keyboard.press('Escape');
+      }
+      await page.waitForSelector('[data-slot=flow-detail-sheet]', { state: 'detached', timeout: 5000 }).catch(() => {});
+      const left = await overlays();
+      check(left.left === 0 && left.body !== 'hidden' && !left.locked, `${at}: closing the sheet (${how}) left ${JSON.stringify(left)}`);
+    }
+    // A swipe down on its header closes it too.
+    {
+      const cdp = await context.newCDPSession(page);
+      await page.tap('[data-slot=flow-node][data-node="tool:issue_refund"]');
+      await page.waitForSelector('[data-slot=flow-detail-sheet-close]');
+      await page.waitForTimeout(600);
+      const head = await box(page, '[data-slot=flow-detail-sheet-header]');
+      const x = 150, y = head.top + 10;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 40 * i }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForSelector('[data-slot=flow-detail-sheet]', { state: 'detached', timeout: 5000 }).catch(() => {});
+      const left = await overlays();
+      check(left.left === 0 && left.body !== 'hidden' && !left.locked, `${at}: closing the sheet (swipe) left ${JSON.stringify(left)}`);
+    }
+    await page.tap('[data-slot=workspace-switch] [data-value=chat]');
+    await page.waitForSelector('[data-slot=workspace-chat][data-active=true] [data-slot=approval] button', { timeout: 5000 }).catch(() => {});
+    check(await page.isVisible('[data-slot=workspace-chat][data-active=true]'), `${at}: Chat did not come back after the sheet`);
+    await page.tap('[data-slot=approval] button >> text=Approve');
+    await finished(page);
+    check(errors.length === 0, `${at} console errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // (d) Short screens (a phone held sideways, or upright with the keyboard up): the transcript keeps
+  // its room and Approve can be tapped.
+  for (const viewport of [{ width: 844, height: 340 }, { width: 740, height: 360 }, { width: 667, height: 375 }, { width: 390, height: 420 }]) {
+    const at = `short ${viewport.width}x${viewport.height}`;
+    const { page, context, errors } = await open(viewport, { isMobile: true, hasTouch: true });
+    await page.tap('[data-slot=chat-suggestions] button >> nth=0');
+    await page.waitForSelector('[data-slot=approval] button', { timeout: 20000 });
+    await page.waitForTimeout(500);
+    const transcript = await box(page, '[data-slot=chat-transcript]');
+    check(transcript.height >= 100, `${at}: the transcript is ${Math.round(transcript.height)}px tall`);
+    if (shots && viewport.height === 340) await page.screenshot({ path: join(shots, 'flow-short-844x340.png') });
+    await page.tap('[data-slot=approval] button >> text=Approve', { timeout: 5000 });
+    await finished(page);
     check(errors.length === 0, `${at} console errors: ${errors.join(' | ')}`);
     await context.close();
   }
