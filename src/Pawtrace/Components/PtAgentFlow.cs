@@ -49,8 +49,8 @@ public sealed partial class PtAgentFlow : Component
     protected override Node Build()
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentFlow needs a Blueprint.");
-        var view = new FlowView(blueprint, Run, Session, CanvasWidth, OnNodeSelect);
         var workspace = PtWorkspace.Current;
+        var view = new FlowView(blueprint, Run, Session, CanvasWidth, OnNodeSelect, workspace is null ? null : () => workspace.FlowScroller);
         var sheetBelow = SheetBelow;
 
         void Measure()
@@ -243,11 +243,18 @@ internal sealed class FlowView
     private const int Tick = 50;
     private readonly Func<ChatRun?> _source;
     private readonly Action<string?>? _onSelect;
+    private readonly Func<Element?>? _scroller;
+    private string? _followNext;
 
-    public FlowView(AgentBlueprint blueprint, Prop<ChatRun?> run, ChatSession? session, double fixedWidth, Action<string?>? onSelect)
+    /// <param name="scroller">
+    /// The element the view scrolls in (a workspace's flow pane), or null outside a workspace, where the
+    /// page around the view is the host's and following scrolls whatever holds it.
+    /// </param>
+    public FlowView(AgentBlueprint blueprint, Prop<ChatRun?> run, ChatSession? session, double fixedWidth, Action<string?>? onSelect, Func<Element?>? scroller = null)
     {
         Blueprint = blueprint;
         _onSelect = onSelect;
+        _scroller = scroller;
         _source = () => run.Value ?? PtRuns.Latest(session);
         Width = new Signal<double>(fixedWidth);
         FixedWidth = fixedWidth > 0;
@@ -306,13 +313,14 @@ internal sealed class FlowView
 
         // While a run is live on a top-to-bottom layout, the node the agent is in scrolls into view
         // (smoothly where the scroller says so, see PtAgentWorkspace), unless the person just scrolled.
+        // Measuring is not allowed in an effect, so the next tick does it.
         var follow = new Computed<string?>(() =>
             Snapshot.Value is { IsLive: true } && Layout.Value is { Vertical: true } ? State.Value.ActiveNodeId : null);
         _ = new Effect(() =>
         {
             if (follow.Value is { } id)
             {
-                Follow(id, live: true, vertical: true);
+                _followNext = id;
             }
         });
 
@@ -339,15 +347,54 @@ internal sealed class FlowView
     /// <summary>The node the sheet shows: the selected one, or the last one while the sheet closes.</summary>
     public Signal<string?> SheetNode { get; } = new(null);
 
-    /// <summary>Scrolls the active node into view if the rules say so (see <see cref="FlowFollow.ShouldScroll"/>).</summary>
+    /// <summary>
+    /// Scrolls the active node into view if the rules say so (see <see cref="FlowFollow.ShouldScroll"/>).
+    /// In a workspace only its flow pane scrolls, by the distance measured here: scrollIntoView would also
+    /// scroll every ancestor, the page included, which a page that does not scroll (and an iPhone with its
+    /// keyboard up) can be left stuck with.
+    /// </summary>
     public void Follow(string id, bool live, bool vertical)
     {
-        if (FlowFollow.ShouldScroll(live, vertical, id, DateTimeOffset.UtcNow, LastManualScroll) &&
-            NodeElements.TryGetValue(id, out var element))
+        if (!FlowFollow.ShouldScroll(live, vertical, id, DateTimeOffset.UtcNow, LastManualScroll) ||
+            !NodeElements.TryGetValue(id, out var element))
+        {
+            return;
+        }
+
+        if (_scroller is null)
         {
             element.ScrollIntoView("nearest");
+            return;
+        }
+
+        if (_scroller() is not { } scroller)
+        {
+            return;
+        }
+
+        try
+        {
+            var view = scroller.GetRect();
+            var item = element.GetRect();
+            if (view.Height <= 0 || item.Height <= 0)
+            {
+                return;
+            }
+
+            var delta = FlowFollow.RevealDelta(view.Top, view.Bottom, item.Top, item.Bottom, FollowPad, FollowPad);
+            if (delta != 0)
+            {
+                scroller.Call("scrollBy", "0", delta.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        catch (NotSupportedException)
+        {
+            // A host that cannot measure: nothing to scroll.
         }
     }
+
+    // The room kept above and below the followed node.
+    private const double FollowPad = 16;
 
     /// <summary>Follows again when the canvas comes back into view (a pane switched to it).</summary>
     public void Shown()
@@ -485,6 +532,12 @@ internal sealed class FlowView
 
     private void OnTick()
     {
+        if (_followNext is { } follow)
+        {
+            _followNext = null;
+            Follow(follow, Snapshot.Value is { IsLive: true }, Layout.Value is { Vertical: true });
+        }
+
         if (Snapshot.Value is { IsLive: true })
         {
             Now.Value = DateTimeOffset.UtcNow;

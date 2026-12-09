@@ -107,8 +107,9 @@ public static class FlowPage
             });
 
         // The page fills the screen under the header (whose height is --site-header, see site.css); the
-        // workspace's panes scroll, the page does not.
-        return Main(Id("main"), Attr("data-page", "flow"), Class("flex h-[calc(100dvh-var(--site-header))] min-h-0 min-w-0 flex-col overflow-hidden"),
+        // workspace's panes scroll, the page does not. overflow-clip, not hidden: a clipped box cannot be
+        // scrolled by a script or by a focused field either.
+        return Main(Id("main"), Attr("data-page", "flow"), Class("flex h-[calc(100dvh-var(--site-header))] min-h-0 min-w-0 flex-col overflow-clip"),
             new PtAgentWorkspace
             {
                 Blueprint = SupportAgent.Blueprint,
