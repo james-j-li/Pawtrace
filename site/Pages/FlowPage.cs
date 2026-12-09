@@ -17,6 +17,7 @@ public static class FlowPage
     {
         SiteJs.SetTitle("Agent flow demo - Pawtrace");
         var fast = SiteJs.Query("fast") == "1";
+        SiteJs.GuardKeyboardScroll();
         var session = new ChatSession(SupportAgent.Responder(fast));
 
         // The run the debugger shows: a reply picked from the chat, else the latest (live).
@@ -106,13 +107,15 @@ public static class FlowPage
             });
 
         // The page fills the screen under the header (whose height is --site-header, see site.css); the
-        // workspace's panes scroll, the page does not.
-        return Main(Id("main"), Attr("data-page", "flow"), Class("flex h-[calc(100dvh-var(--site-header))] min-h-0 min-w-0 flex-col overflow-hidden"),
+        // workspace's panes scroll, the page does not. overflow-clip, not hidden: a clipped box cannot be
+        // scrolled by a script or by a focused field either.
+        return Main(Id("main"), Attr("data-page", "flow"), Class("flex h-[calc(100dvh-var(--site-header))] min-h-0 min-w-0 flex-col overflow-clip"),
             new PtAgentWorkspace
             {
                 Blueprint = SupportAgent.Blueprint,
                 Session = session,
                 Pane = pane,
+                OnPaneChange = _ => SiteJs.ResetScroll(),
                 Chat = new Slot(() => Chat()),
                 AbovePrompt = new Slot(() => When(() => session.Messages.Value.Count > 0, QuickPrompts)),
                 Debugger = new Slot(() => Div(Class("px-3 py-4 sm:p-6 [@media(max-height:30rem)]:py-3"), Debugger())),

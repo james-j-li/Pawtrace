@@ -25,6 +25,12 @@
   :root { --site-header: 2.75rem; }
 }
 
+/* The demo page clips (overflow-clip: no script or focused field can scroll it); a browser without
+   overflow: clip (Safari before 16) hides instead. */
+@supports not (overflow: clip) {
+  main[data-page="flow"] { overflow: hidden; }
+}
+
 /* The landing page's hero: a soft wash of the primary colour. */
 .hero-glow {
   background:

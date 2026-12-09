@@ -37,6 +37,12 @@ public sealed class PtWorkspace
 
     public void ShowFlow() => Pane.Value = FlowPane;
 
+    /// <summary>
+    /// The element the flow pane scrolls in, once built: the flow follows the node the agent is in by
+    /// scrolling it, and nothing around it (see <c>FlowView.Follow</c>).
+    /// </summary>
+    internal Element? FlowScroller { get; set; }
+
     /// <summary>The workspace around the component being built, or null. Call it while building.</summary>
     public static PtWorkspace? Current => Use(Context);
 }
@@ -69,12 +75,22 @@ public sealed class PtAgentWorkspace : Component
     /// <summary>
     /// A band between the chat's transcript and its prompt box, in both layouts: quick prompts, say.
     /// Like the status pill, it needs the chat to be a <c>BzChat</c>. Hide it with your own condition
-    /// inside the slot (for example while the chat is empty and shows its own suggestions).
+    /// inside the slot (for example while the chat is empty and shows its own suggestions). It hides on
+    /// a screen under 24rem tall (the chat's header under 30rem), so the transcript keeps its room.
     /// </summary>
     public Slot? AbovePrompt { get; set; }
 
     /// <summary>The pane shown on a narrow screen ("chat" or "flow"); optional.</summary>
     public Signal<string>? Pane { get; set; }
+
+    /// <summary>
+    /// Called with the pane just shown when the narrow screen's panes switch (by the switch, the status
+    /// pill or <see cref="PtWorkspace.ShowChat"/>), after the focus has left the pane that hid. A page
+    /// that must not scroll resets its scroll here: Safari on an iPhone can leave the page offset once
+    /// its keyboard has closed, so that taps land beside what they aim at. Runs inside an effect: read
+    /// no signals in it.
+    /// </summary>
+    public Action<string>? OnPaneChange { get; set; }
 
     /// <summary>The viewport width, in CSS pixels, from which the panes sit side by side. 1024 (lg) by default.</summary>
     public double Breakpoint { get; set; } = 1024;
@@ -97,9 +113,22 @@ public sealed class PtAgentWorkspace : Component
     // The chat pane: a BzChat's own box steps aside (display: contents) so the pill can sit between its
     // transcript and its prompt box. Its welcome scrolls when the screen is short (a phone held
     // sideways), so the prompt box stays on screen.
+    //
+    // On a short screen (under 30rem tall: a phone held sideways, or upright with its keyboard up) the
+    // transcript keeps its room: the chat's header row hides, the prompt box is one line with its send
+    // button beside it, and the transcript never gets less than 7.5rem; under 24rem the band above the
+    // prompt box hides too, and where even that does not fit, the pane scrolls rather than the transcript
+    // collapsing.
     internal const string ChatPaneClasses =
         "flex min-h-0 min-w-0 flex-1 flex-col [&>[data-slot=chat]]:contents [&>[data-slot=chat]>[data-slot=chat-composer]]:order-2 " +
-        "[&_[data-slot=chat-empty]]:min-h-0 [&_[data-slot=chat-empty]]:justify-center-safe [&_[data-slot=chat-empty]]:overflow-y-auto";
+        "[&_[data-slot=chat-empty]]:min-h-0 [&_[data-slot=chat-empty]]:justify-center-safe [&_[data-slot=chat-empty]]:overflow-y-auto " +
+        "[@media(max-height:30rem)]:overflow-y-auto [@media(max-height:30rem)]:overscroll-contain " +
+        "[@media(max-height:30rem)]:[&_[data-slot=chat-header]]:hidden [@media(max-height:24rem)]:[&>[data-slot=workspace-above-prompt]]:hidden " +
+        "[@media(max-height:30rem)]:[&_[data-slot=chat-transcript]]:min-h-30 [@media(max-height:30rem)]:[&_[data-slot=chat-empty]]:min-h-30 " +
+        "[@media(max-height:30rem)]:[&_[data-slot=chat-composer]]:pb-2 " +
+        "[@media(max-height:30rem)]:[&_[data-slot=prompt-input]]:flex-row [@media(max-height:30rem)]:[&_[data-slot=prompt-input]]:items-end " +
+        "[@media(max-height:30rem)]:[&_[data-slot=prompt-input-field]]:min-h-9 [@media(max-height:30rem)]:[&_[data-slot=prompt-input-field]]:min-w-0 " +
+        "[@media(max-height:30rem)]:[&_[data-slot=prompt-input-field]]:flex-1 [@media(max-height:30rem)]:[&_[data-slot=prompt-input-toolbar]]:shrink-0";
 
     internal const string FlowPaneClasses =
         "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth motion-reduce:scroll-auto";
@@ -108,7 +137,7 @@ public sealed class PtAgentWorkspace : Component
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentWorkspace needs a Blueprint.");
         var (runProp, session, chat, debugger, breakpoint, chatSize) = (Run, Session, Chat, Debugger, Breakpoint, ChatSize);
-        var (abovePrompt, chatMaxWidth) = (AbovePrompt, ChatMaxWidth);
+        var (abovePrompt, chatMaxWidth, onPaneChange) = (AbovePrompt, ChatMaxWidth, OnPaneChange);
         var viewportWidth = 0d;
         var workspace = new PtWorkspace(Pane ?? new Signal<string>(PtWorkspace.ChatPane));
         Provide(PtWorkspace.Context, workspace);
@@ -172,17 +201,33 @@ public sealed class PtAgentWorkspace : Component
                     {
                         DefaultSize = 100 - share,
                         MinSize = 40,
-                        Attributes = [Attr("data-slot", "workspace-flow"), Class(FlowPaneClasses)],
-                        ChildContent = debugger,
+                        Attributes = [Class("flex min-h-0 min-w-0 flex-col")],
+                        ChildContent = new Slot(() => workspace.FlowScroller = Div(Attr("data-slot", "workspace-flow"), Class(FlowPaneClasses), debugger is null ? Spread() : debugger)),
                     },
                 }),
             });
         }
 
-        Node Panes() => Div(Class("flex min-h-0 min-w-0 flex-1 flex-col"),
-            Div(
+        Node Panes()
+        {
+            // The pane that holds the focus, if one does (the prompt box, the pill...). Pressing the switch
+            // or the pill on a touch screen does not move the focus, so it would stay in a pane that hides:
+            // on an iPhone the keyboard then stays up for a field no one sees, and once it closes the page
+            // can be left offset. The bar takes the focus instead (the next Tab reaches the switch).
+            string? focused = null;
+            void FocusIn(string pane) => focused = pane;
+            void FocusOut(string pane)
+            {
+                if (focused == pane)
+                {
+                    focused = null;
+                }
+            }
+
+            var bar = Div(
                 Attr("data-slot", "workspace-bar"),
-                Class("flex shrink-0 justify-center border-b border-border bg-background px-3 py-2 [@media(max-height:30rem)]:py-1"),
+                Attr("tabindex", "-1"),
+                Class("flex shrink-0 justify-center border-b border-border bg-background px-3 py-2 outline-none [@media(max-height:30rem)]:py-1"),
                 new BzSegmentedControl
                 {
                     Options = [new Segment(PtWorkspace.ChatPane, ChatLabel, PtIcons.Message), new Segment(PtWorkspace.FlowPane, FlowLabel, PtIcons.Flow)],
@@ -193,20 +238,53 @@ public sealed class PtAgentWorkspace : Component
                         Attr("data-slot", "workspace-switch"),
                         Class("h-10 w-full max-w-sm *:h-9 *:flex-1 pointer-coarse:h-11 pointer-coarse:*:h-10"),
                     ],
-                }),
-            Div(
-                Attr("data-slot", "workspace-chat"),
-                Attr("data-active", () => workspace.Pane.Value == PtWorkspace.ChatPane ? "true" : null),
-                Class(() => workspace.Pane.Value == PtWorkspace.ChatPane ? ChatPaneClasses : "hidden"),
-                chat is null ? Spread() : chat,
-                Div(Attr("role", "status"), Class("order-1 flex shrink-0 justify-center px-3 empty:hidden"),
-                    When(() => shows.Value, () => Pill(workspace, state))),
-                abovePrompt is null ? Spread() : Div(Attr("data-slot", "workspace-above-prompt"), Class("order-1 flex min-w-0 shrink-0 flex-col empty:hidden"), abovePrompt)),
-            Div(
+                });
+
+            var flowPane = Div(
                 Attr("data-slot", "workspace-flow"),
                 Attr("data-active", () => workspace.Pane.Value == PtWorkspace.FlowPane ? "true" : null),
                 Class(() => workspace.Pane.Value == PtWorkspace.FlowPane ? FlowPaneClasses : "hidden"),
-                debugger is null ? Spread() : debugger));
+                On("focusin", () => FocusIn(PtWorkspace.FlowPane)),
+                On("focusout", () => FocusOut(PtWorkspace.FlowPane)),
+                debugger is null ? Spread() : debugger);
+            workspace.FlowScroller = flowPane;
+
+            // A pane switch (from anywhere): the focus leaves the pane that hides, then the host may reset
+            // the page's scroll (OnPaneChange). The bar is always shown, so the order of the DOM updates
+            // does not matter.
+            var first = true;
+            _ = new Effect(() =>
+            {
+                var pane = workspace.Pane.Value;
+                if (first)
+                {
+                    first = false;
+                    return;
+                }
+
+                if (focused is { } holder && holder != pane)
+                {
+                    focused = null;
+                    bar.Focus();
+                }
+
+                onPaneChange?.Invoke(pane);
+            });
+
+            return Div(Class("flex min-h-0 min-w-0 flex-1 flex-col"),
+                bar,
+                Div(
+                    Attr("data-slot", "workspace-chat"),
+                    Attr("data-active", () => workspace.Pane.Value == PtWorkspace.ChatPane ? "true" : null),
+                    Class(() => workspace.Pane.Value == PtWorkspace.ChatPane ? ChatPaneClasses : "hidden"),
+                    On("focusin", () => FocusIn(PtWorkspace.ChatPane)),
+                    On("focusout", () => FocusOut(PtWorkspace.ChatPane)),
+                    chat is null ? Spread() : chat,
+                    Div(Attr("role", "status"), Class("order-1 flex shrink-0 justify-center px-3 empty:hidden"),
+                        When(() => shows.Value, () => Pill(workspace, state))),
+                    abovePrompt is null ? Spread() : Div(Attr("data-slot", "workspace-above-prompt"), Class("order-1 flex min-w-0 shrink-0 flex-col empty:hidden"), abovePrompt)),
+                flowPane);
+        }
 
         return Div(
             Attr("data-slot", "agent-workspace"),
