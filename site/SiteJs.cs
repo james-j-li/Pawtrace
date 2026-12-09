@@ -12,4 +12,10 @@ internal static partial class SiteJs
 
     [JSImport("query", Module)]
     public static partial string Query(string name);
+
+    [JSImport("resetScroll", Module)]
+    public static partial void ResetScroll();
+
+    [JSImport("guardKeyboardScroll", Module)]
+    public static partial void GuardKeyboardScroll();
 }

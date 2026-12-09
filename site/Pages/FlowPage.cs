@@ -17,6 +17,7 @@ public static class FlowPage
     {
         SiteJs.SetTitle("Agent flow demo - Pawtrace");
         var fast = SiteJs.Query("fast") == "1";
+        SiteJs.GuardKeyboardScroll();
         var session = new ChatSession(SupportAgent.Responder(fast));
 
         // The run the debugger shows: a reply picked from the chat, else the latest (live).
@@ -113,6 +114,7 @@ public static class FlowPage
                 Blueprint = SupportAgent.Blueprint,
                 Session = session,
                 Pane = pane,
+                OnPaneChange = _ => SiteJs.ResetScroll(),
                 Chat = new Slot(() => Chat()),
                 AbovePrompt = new Slot(() => When(() => session.Messages.Value.Count > 0, QuickPrompts)),
                 Debugger = new Slot(() => Div(Class("px-3 py-4 sm:p-6 [@media(max-height:30rem)]:py-3"), Debugger())),

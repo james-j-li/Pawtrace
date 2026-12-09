@@ -8,3 +8,33 @@ export function setTitle(title) {
 export function query(name) {
   return new URLSearchParams(location.search).get(name) ?? '';
 }
+
+// A page that fits the screen (the /flow demo) has nothing to scroll, yet Safari on an iPhone can leave it
+// offset once its keyboard has closed: taps then land beside what they aim at. Back to the top, now and
+// again once the keyboard has gone. A page taller than the screen is left alone.
+const fits = () => document.documentElement.scrollHeight <= window.innerHeight + 1;
+
+export function resetScroll() {
+  const reset = () => {
+    if (!fits()) return;
+    if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+    const main = document.getElementById('main');
+    if (main && main.scrollTop !== 0) main.scrollTop = 0;
+  };
+  reset();
+  requestAnimationFrame(reset);
+  setTimeout(reset, 350);
+}
+
+// On a touch screen, a text field losing the focus (the keyboard closing) resets the scroll as above.
+const editable = (e) => e instanceof HTMLElement && (e.isContentEditable || e.matches('textarea, input:not([type=button], [type=checkbox], [type=radio], [type=range], [type=submit])'));
+let guarded = false;
+
+export function guardKeyboardScroll() {
+  if (guarded) return;
+  guarded = true;
+  document.addEventListener('focusout', (e) => {
+    if (!editable(e.target) || !matchMedia('(pointer: coarse)').matches) return;
+    setTimeout(() => { if (!editable(document.activeElement)) resetScroll(); }, 0);
+  }, true);
+}
