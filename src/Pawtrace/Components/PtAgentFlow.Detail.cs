@@ -150,37 +150,88 @@ public sealed partial class PtAgentFlow
         Swap(() => view.SheetMode.Value ? "" : view.Selected.Value ?? "", id => id.Length == 0 ? Summary(view) : NodeDetail(view, id)));
 
     // On a narrow viewport: the selected node's details in a bottom sheet, dismissed by its close
-    // button, the overlay, Escape or a swipe down.
-    private static Node DetailSheet(FlowView view) => new BzDrawer
+    // button, the overlay, Escape or a swipe down. Its header (the node, its state and the close button)
+    // stays put while the details scroll under it.
+    private static Node DetailSheet(FlowView view)
     {
-        Open = view.SheetOpen,
-        OnOpenChange = open =>
+        string Id() => view.SheetNode.Value ?? "";
+        NodeInfo Info() => InfoOf(view.Blueprint, Id());
+
+        return new BzDrawer
         {
-            if (!open && view.Selected.Peek() is not null)
+            Open = view.SheetOpen,
+            OnOpenChange = open =>
             {
-                view.Select(null);
-            }
-        },
-        ChildContent = new Slot(() => new BzDrawerContent
-        {
-            Side = PanelSide.Bottom,
-            ShowCloseButton = false,
-            Attributes = [Attr("data-slot", "flow-detail-sheet"), Class("pt-detail-sheet max-h-[85dvh]! gap-0 text-card-foreground sm:mx-auto sm:max-w-2xl")],
-            ChildContent = new Slot(() => new Content[]
-            {
-                new BzDrawerTitle
+                if (!open && view.Selected.Peek() is not null)
                 {
-                    Attributes = [Class("sr-only")],
-                    ChildContent = new Slot(() => Text(() => view.SheetNode.Value is { } id ? "Details: " + TitleOf(view.Blueprint, id) : "Details")),
-                },
-                Div(
-                    Attr("data-slot", "flow-detail"),
-                    Attr("data-node", () => view.SheetNode.Value),
-                    Class("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm"),
-                    Swap(() => view.SheetNode.Value ?? "", id => id.Length == 0 ? Span(Class("hidden")) : NodeDetail(view, id))),
+                    view.Select(null);
+                }
+            },
+            ChildContent = new Slot(() => new BzDrawerContent
+            {
+                Side = PanelSide.Bottom,
+                ShowCloseButton = false,
+                Attributes = [Attr("data-slot", "flow-detail-sheet"), Class("pt-detail-sheet max-h-[85dvh]! gap-0 text-card-foreground sm:mx-auto sm:max-w-2xl")],
+                ChildContent = new Slot(() => new Content[]
+                {
+                    Div(
+                        Attr("data-slot", "flow-detail-sheet-header"),
+                        Class("flex min-w-0 shrink-0 items-center gap-3 border-b border-border ps-4 pe-2 pt-2 pb-2"),
+                        Swap(() => Id(), id => id.Length == 0
+                            ? Span(Class("hidden"))
+                            : Span(Class("flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"), Icon(InfoOf(view.Blueprint, id).Icon, "size-4.5"))),
+                        Div(Class("flex min-w-0 flex-1 flex-col gap-0.5"),
+                            new BzDrawerTitle
+                            {
+                                Attributes =
+                                [
+                                    Attr("data-slot", "flow-detail-title"),
+                                    Class(() => Id().Length > 0 && Info().Mono ? "truncate font-mono text-sm font-semibold" : "truncate text-base font-semibold"),
+                                ],
+                                ChildContent = new Slot(() => Text(() => Id().Length > 0 ? Info().Title : "Details")),
+                            },
+                            Span(Class("truncate text-xs text-muted-foreground"), Text(() => Id().Length > 0 ? Info().KindLabel.TrimEnd(':') : ""))),
+                        Swap(() => Id(), id => id.Length == 0 ? Span(Class("hidden")) : StateBadge(view, id, KindOf(id))),
+                        new BzDrawerClose
+                        {
+                            Variant = ButtonVariant.Ghost,
+                            Size = ButtonSize.Icon,
+                            Attributes = [Attr("data-slot", "flow-detail-sheet-close"), Attr("aria-label", "Close details"), Class("size-11 shrink-0 rounded-full")],
+                            ChildContent = new Slot(() => Icon(BzGlyphs.X, "size-5")),
+                        }),
+                    Div(
+                        Attr("data-slot", "flow-detail"),
+                        Attr("data-node", () => view.SheetNode.Value),
+                        Class("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm"),
+                        Swap(() => Id(), id => id.Length == 0 ? Span(Class("hidden")) : NodeDetail(view, id, sheet: true))),
+                }),
             }),
-        }),
-    }.Render();
+        }.Render();
+    }
+
+    private static NodeInfo InfoOf(AgentBlueprint blueprint, string id)
+    {
+        var kind = KindOf(id);
+        return kind == FlowNodeKind.SubAgentTool
+            ? new NodeInfo(id.Substring(id.IndexOf("/tool:", StringComparison.Ordinal) + 6), "Tool of a sub-agent", "Tool", BzGlyphs.Tool, true, false)
+            : NodeInfo.Of(blueprint, id, kind);
+    }
+
+    // The node's state in the run, as a badge (nothing without a run).
+    private static Node StateBadge(FlowView view, string id, FlowNodeKind kind)
+    {
+        FlowNodeState Node() => view.State.Value.Node(id);
+        return Span(Class("contents"), Swap(
+            () => view.State.Value.Run is null ? "none" : PtFormat.StateName(Node().State),
+            state => state == "none"
+                ? Span(Class("hidden"))
+                : new BzBadge
+                {
+                    Variant = state switch { "active" => BadgeVariant.Default, "error" => BadgeVariant.Destructive, "done" => BadgeVariant.Secondary, "rejected" => BadgeVariant.Warning, _ => BadgeVariant.Outline },
+                    Attributes = [Attr("data-slot", "flow-detail-state"), Class("shrink-0")],
+                    ChildContent = new Slot(() => StateWords(Node().State, kind)),
+                }.Render()));
+    }
 
     private static string TitleOf(AgentBlueprint blueprint, string id)
     {
@@ -255,33 +306,21 @@ public sealed partial class PtAgentFlow
             P(Class("text-xs text-pretty text-muted-foreground"), "Select a node or a step to see how it is built and what it did."));
     }
 
-    private static Node NodeDetail(FlowView view, string id)
+    // A node's details. In the sheet its header row is the sheet's own (it stays while this scrolls).
+    private static Node NodeDetail(FlowView view, string id, bool sheet = false)
     {
         var kind = KindOf(id);
         var blueprint = view.Blueprint;
-        var info = kind == FlowNodeKind.SubAgentTool
-            ? new NodeInfo(id.Substring(id.IndexOf("/tool:", StringComparison.Ordinal) + 6), "Tool of a sub-agent", "Tool", BzGlyphs.Tool, true, false)
-            : NodeInfo.Of(blueprint, id, kind);
+        var info = InfoOf(blueprint, id);
         FlowNodeState Node() => view.State.Value.Node(id);
 
-        Content Badge() => Swap(
-            () => view.State.Value.Run is null ? "none" : PtFormat.StateName(Node().State),
-            state => state == "none"
-                ? Span(Class("hidden"))
-                : new BzBadge
-                {
-                    Variant = state switch { "active" => BadgeVariant.Default, "error" => BadgeVariant.Destructive, "done" => BadgeVariant.Secondary, "rejected" => BadgeVariant.Warning, _ => BadgeVariant.Outline },
-                    Attributes = [Attr("data-slot", "flow-detail-state"), Class("shrink-0")],
-                    ChildContent = new Slot(() => StateWords(Node().State, kind)),
-                }.Render());
-
         return Div(Attr("data-slot", "flow-node-detail"), Class("flex min-w-0 flex-col gap-4"),
-            Div(Class("flex min-w-0 items-center gap-3"),
+            sheet ? Spread() : Div(Class("flex min-w-0 items-center gap-3"),
                 Span(Class("flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"), Icon(info.Icon, "size-4.5")),
                 Div(Class("flex min-w-0 flex-1 flex-col gap-0.5"),
                     H2(Attr("data-slot", "flow-detail-title"), Class(info.Mono ? "truncate font-mono text-sm font-semibold" : "truncate text-base font-semibold"), info.Title),
                     Span(Class("text-xs text-muted-foreground"), info.KindLabel.TrimEnd(':'))),
-                Badge(),
+                StateBadge(view, id, kind),
                 new BzButton
                 {
                     Variant = ButtonVariant.Ghost,

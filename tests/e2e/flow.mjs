@@ -382,7 +382,7 @@ try {
     const sheetSmall = await smallTargets(page, '[data-slot=flow-detail-sheet] :is(button, a, [role=button])');
     check(sheetSmall.length === 0, `${at}: touch targets in the sheet under 40x40: ${sheetSmall.join(', ')}`);
     if (shots) await page.screenshot({ path: join(shots, `flow-phone-${viewport.width}-sheet.png`) });
-    await page.tap('[data-slot=flow-detail-close]');
+    await page.tap('[data-slot=flow-detail-sheet-close]');
     await page.waitForSelector('[data-slot=flow-detail-sheet]', { state: 'detached' });
     check(await page.isVisible('[data-slot=workspace-flow][data-active=true]'), `${at}: closing the sheet left the flow`);
 
