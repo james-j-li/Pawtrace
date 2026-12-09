@@ -106,7 +106,7 @@ public sealed class ChatColumn
         new(name, ChatColumnType.Boolean, (values ?? throw new ArgumentNullException(nameof(values))).Length, null, null, values, label, null, null);
 
     /// <summary>The values of a number or date column (dates as Unix milliseconds); empty for the others.</summary>
-    public ReadOnlySpan<double> Numbers => _numbers;
+    public ReadOnlySpan<double> GetNumbers() => _numbers;
 
     // The array itself, for a chart that keeps it rather than copying a million values (Pawtrace.Views).
     internal double[]? NumberArray => _numbers;
@@ -287,7 +287,8 @@ public static class ChatValues
     public static bool TryParseDate(string? text, out double unixMs)
     {
         unixMs = double.NaN;
-        if (string.IsNullOrWhiteSpace(text))
+        // ISO 8601 only (yyyy-MM-dd...): "3 March" or "03/04/2026" mean different days in different places.
+        if (string.IsNullOrWhiteSpace(text) || text!.Length < 10 || !char.IsDigit(text[0]) || !char.IsDigit(text[3]) || text[4] != '-' || text[7] != '-')
         {
             return false;
         }

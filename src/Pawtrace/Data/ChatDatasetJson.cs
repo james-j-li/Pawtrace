@@ -44,6 +44,7 @@ public static class ChatDatasetJson
 
         using var w = new Utf8JsonWriter(stream);
         Write(dataset, w);
+        w.Flush();
     }
 
     /// <summary>Writes the dataset as a JSON object.</summary>
@@ -114,7 +115,6 @@ public static class ChatDatasetJson
 
         w.WriteEndArray();
         w.WriteEndObject();
-        w.Flush();
     }
 
     /// <summary>
