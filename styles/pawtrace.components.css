@@ -47,7 +47,8 @@
      it has finished, and the code blocks' scroll-driven fades never do, so the sheet would stay. */
   .pt-detail-sheet[data-state="closed"] *,
   .pt-view-dialog[data-state="closed"] *,
-  .pt-view-sheet[data-state="closed"] * {
+  .pt-view-sheet[data-state="closed"] *,
+  .pt-usage-run[data-state="closed"] * {
     animation: none !important;
   }
 
@@ -57,7 +58,8 @@
     [data-slot="pt-view-body"] .bz-plot-stage {
       touch-action: pan-y;
     }
-    .pt-view-dialog .bz-dialog-close {
+    .pt-view-dialog .bz-dialog-close,
+    .pt-usage-run .bz-dialog-close {
       width: 2.75rem;
       height: 2.75rem;
     }

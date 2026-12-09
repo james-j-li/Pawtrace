@@ -22,6 +22,15 @@ public sealed class PtAgentDebugger : Component
     /// <summary>A session whose latest reply's run both tabs follow while <see cref="Run"/> is null.</summary>
     public ChatSession? Session { get; set; }
 
+    /// <summary>
+    /// A stored run to show instead of <see cref="Run"/> and the session's (may be reactive): a run from a
+    /// run store, <c>ChatRunRecord.ToFlowRun()</c>.
+    /// </summary>
+    public Prop<FlowRun?> Snapshot { get; set; }
+
+    /// <summary>Below this viewport width a flow node's details open in a bottom sheet (see <see cref="PtAgentFlow.SheetBelow"/>).</summary>
+    public double SheetBelow { get; set; } = 1024;
+
     /// <summary>Called with the node selected in the flow, or null.</summary>
     public Action<string?>? OnNodeSelect { get; set; }
 
@@ -39,7 +48,7 @@ public sealed class PtAgentDebugger : Component
     protected override Node Build()
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentDebugger needs a Blueprint.");
-        var (run, session, onSelect, width) = (Run, Session, OnNodeSelect, CanvasWidth);
+        var (run, session, onSelect, width, stored, sheetBelow) = (Run, Session, OnNodeSelect, CanvasWidth, Snapshot, SheetBelow);
         var tab = Tab ?? new Signal<string?>("flow");
 
         return Div(
@@ -74,13 +83,13 @@ public sealed class PtAgentDebugger : Component
                     {
                         Value = "flow",
                         Attributes = [Class("pt-3")],
-                        ChildContent = new Slot(() => new PtAgentFlow { Blueprint = blueprint, Run = run, Session = session, OnNodeSelect = onSelect, CanvasWidth = width }),
+                        ChildContent = new Slot(() => new PtAgentFlow { Blueprint = blueprint, Run = run, Session = session, Snapshot = stored, OnNodeSelect = onSelect, CanvasWidth = width, SheetBelow = sheetBelow }),
                     },
                     new BzTabsContent
                     {
                         Value = "waterfall",
                         Attributes = [Class("pt-3")],
-                        ChildContent = new Slot(() => new PtRunInspector { Run = run, Session = session }),
+                        ChildContent = new Slot(() => new PtRunInspector { Run = run, Session = session, Snapshot = stored }),
                     },
                 }),
             });

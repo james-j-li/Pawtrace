@@ -27,7 +27,7 @@ internal static class PtStatsBody
             Spread(spec.Stats.Select(s => (Content)Tile(s, expanded)).ToArray()));
     }
 
-    private static Node Tile(StatItem s, bool expanded)
+    internal static Node Tile(StatItem s, bool expanded)
     {
         var tone = ToneOf(s);
         var (prefix, suffix) = UnitParts(s.Unit);

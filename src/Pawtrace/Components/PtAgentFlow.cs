@@ -29,6 +29,12 @@ public sealed partial class PtAgentFlow : Component
     /// <summary>A session whose latest reply's run the view follows while <see cref="Run"/> is null.</summary>
     public ChatSession? Session { get; set; }
 
+    /// <summary>
+    /// A stored run to show instead of <see cref="Run"/> and the session's (may be reactive): a run from a
+    /// run store, <c>ChatRunRecord.ToFlowRun()</c>.
+    /// </summary>
+    public Prop<FlowRun?> Snapshot { get; set; }
+
     /// <summary>Called with the selected node's id (see <see cref="FlowIds"/>), or null when cleared.</summary>
     public Action<string?>? OnNodeSelect { get; set; }
 
@@ -50,7 +56,7 @@ public sealed partial class PtAgentFlow : Component
     {
         var blueprint = Blueprint ?? throw new InvalidOperationException("PtAgentFlow needs a Blueprint.");
         var workspace = PtWorkspace.Current;
-        var view = new FlowView(blueprint, Run, Session, CanvasWidth, OnNodeSelect, workspace is null ? null : () => workspace.FlowScroller);
+        var view = new FlowView(blueprint, Run, Session, CanvasWidth, OnNodeSelect, workspace is null ? null : () => workspace.FlowScroller, Snapshot);
         var sheetBelow = SheetBelow;
 
         void Measure()
@@ -250,7 +256,7 @@ internal sealed class FlowView
     /// The element the view scrolls in (a workspace's flow pane), or null outside a workspace, where the
     /// page around the view is the host's and following scrolls whatever holds it.
     /// </param>
-    public FlowView(AgentBlueprint blueprint, Prop<ChatRun?> run, ChatSession? session, double fixedWidth, Action<string?>? onSelect, Func<Element?>? scroller = null)
+    public FlowView(AgentBlueprint blueprint, Prop<ChatRun?> run, ChatSession? session, double fixedWidth, Action<string?>? onSelect, Func<Element?>? scroller = null, Prop<FlowRun?> stored = default)
     {
         Blueprint = blueprint;
         _onSelect = onSelect;
@@ -259,7 +265,7 @@ internal sealed class FlowView
         Width = new Signal<double>(fixedWidth);
         FixedWidth = fixedWidth > 0;
 
-        Snapshot = new Computed<FlowRun?>(() => PtRuns.Snapshot(run.Value, session));
+        Snapshot = new Computed<FlowRun?>(() => stored.Value ?? PtRuns.Snapshot(run.Value, session));
 
         // A replay position belongs to the run it was set on, and a live run is never replayed: a new
         // run (or another one picked) shows live whatever the slider said, even before the effect
@@ -276,7 +282,7 @@ internal sealed class FlowView
         Layout = new Computed<FlowLayout?>(() => layoutKey.Value is var (w, approval, other) && w > 0 ? FlowLayout.Compute(blueprint, w, approval, other) : null);
 
         // A new run: back to following it, nothing picked in it.
-        var runId = new Computed<string?>(() => _source()?.Id);
+        var runId = new Computed<string?>(() => stored.Value?.Id ?? _source()?.Id);
         _ = new Effect(() =>
         {
             _ = runId.Value;

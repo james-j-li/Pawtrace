@@ -24,6 +24,12 @@ public sealed class PtRunInspector : Component
     /// <summary>A session whose latest reply's run is shown while <see cref="Run"/> is null.</summary>
     public ChatSession? Session { get; set; }
 
+    /// <summary>
+    /// A stored run to show instead of <see cref="Run"/> and the session's (may be reactive): a run from a
+    /// run store, <c>ChatRunRecord.ToFlowRun()</c>.
+    /// </summary>
+    public Prop<FlowRun?> Snapshot { get; set; }
+
     /// <summary>The accessible name of the list of rows.</summary>
     public string AriaLabel { get; set; } = "Run waterfall";
 
@@ -37,8 +43,9 @@ public sealed class PtRunInspector : Component
     {
         var runProp = Run;
         var session = Session;
+        var fixedRun = Snapshot;
         var now = new Signal<DateTimeOffset>(DateTimeOffset.UtcNow);
-        var snapshot = new Computed<FlowRun?>(() => PtRuns.Snapshot(runProp.Value, session));
+        var snapshot = new Computed<FlowRun?>(() => fixedRun.Value ?? PtRuns.Snapshot(runProp.Value, session));
         // The open row, as run id and step id: a new run's step with the same id does not open.
         var open = new Signal<string?>(null);
         string RunKey() => snapshot.Value?.Id ?? "";
