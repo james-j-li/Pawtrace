@@ -75,7 +75,8 @@ public sealed class PtAgentWorkspace : Component
     /// <summary>
     /// A band between the chat's transcript and its prompt box, in both layouts: quick prompts, say.
     /// Like the status pill, it needs the chat to be a <c>BzChat</c>. Hide it with your own condition
-    /// inside the slot (for example while the chat is empty and shows its own suggestions).
+    /// inside the slot (for example while the chat is empty and shows its own suggestions). It hides on
+    /// a screen under 24rem tall (the chat's header under 30rem), so the transcript keeps its room.
     /// </summary>
     public Slot? AbovePrompt { get; set; }
 
@@ -112,9 +113,22 @@ public sealed class PtAgentWorkspace : Component
     // The chat pane: a BzChat's own box steps aside (display: contents) so the pill can sit between its
     // transcript and its prompt box. Its welcome scrolls when the screen is short (a phone held
     // sideways), so the prompt box stays on screen.
+    //
+    // On a short screen (under 30rem tall: a phone held sideways, or upright with its keyboard up) the
+    // transcript keeps its room: the chat's header row hides, the prompt box is one line with its send
+    // button beside it, and the transcript never gets less than 7.5rem; under 24rem the band above the
+    // prompt box hides too, and where even that does not fit, the pane scrolls rather than the transcript
+    // collapsing.
     internal const string ChatPaneClasses =
         "flex min-h-0 min-w-0 flex-1 flex-col [&>[data-slot=chat]]:contents [&>[data-slot=chat]>[data-slot=chat-composer]]:order-2 " +
-        "[&_[data-slot=chat-empty]]:min-h-0 [&_[data-slot=chat-empty]]:justify-center-safe [&_[data-slot=chat-empty]]:overflow-y-auto";
+        "[&_[data-slot=chat-empty]]:min-h-0 [&_[data-slot=chat-empty]]:justify-center-safe [&_[data-slot=chat-empty]]:overflow-y-auto " +
+        "[@media(max-height:30rem)]:overflow-y-auto [@media(max-height:30rem)]:overscroll-contain " +
+        "[@media(max-height:30rem)]:[&_[data-slot=chat-header]]:hidden [@media(max-height:24rem)]:[&>[data-slot=workspace-above-prompt]]:hidden " +
+        "[@media(max-height:30rem)]:[&_[data-slot=chat-transcript]]:min-h-30 [@media(max-height:30rem)]:[&_[data-slot=chat-empty]]:min-h-30 " +
+        "[@media(max-height:30rem)]:[&_[data-slot=chat-composer]]:pb-2 " +
+        "[@media(max-height:30rem)]:[&_[data-slot=prompt-input]]:flex-row [@media(max-height:30rem)]:[&_[data-slot=prompt-input]]:items-end " +
+        "[@media(max-height:30rem)]:[&_[data-slot=prompt-input-field]]:min-h-9 [@media(max-height:30rem)]:[&_[data-slot=prompt-input-field]]:min-w-0 " +
+        "[@media(max-height:30rem)]:[&_[data-slot=prompt-input-field]]:flex-1 [@media(max-height:30rem)]:[&_[data-slot=prompt-input-toolbar]]:shrink-0";
 
     internal const string FlowPaneClasses =
         "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth motion-reduce:scroll-auto";
