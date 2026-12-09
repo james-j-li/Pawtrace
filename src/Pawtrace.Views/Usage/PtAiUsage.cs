@@ -177,7 +177,7 @@ public sealed partial class PtAiUsage : Component
         FilterSelect(s, "model", "Model", "All models", s.Model, () => s.Facets.Value?.Models ?? Array.Empty<string>(), m => m),
         FilterSelect(s, "agent", "Agent", "All agents", s.Agent, () => s.Facets.Value?.Agents ?? Array.Empty<string>(), a => a),
         FilterSelect(s, "outcome", "Outcome", "All outcomes", s.Outcome, () => new[] { "done", "error", "stopped", "blocked" },
-            o => UsageText.OutcomeWord(ParseOutcome(o) ?? ChatRunOutcome.Done)),
+            o => UsageText.OutcomeWord(ParseOutcome(o) ?? RunRecordOutcome.Done)),
         FilterSelect(s, "bucket", "Granularity", "Auto", s.BucketChoice, () => new[] { "hour", "day", "week" }, b => char.ToUpperInvariant(UsageText.BucketWord(BucketOf(b))[0]) + UsageText.BucketWord(BucketOf(b)).Substring(1)),
         When(() => s.FilterCount() > 0, () => new BzButton
         {
@@ -195,12 +195,12 @@ public sealed partial class PtAiUsage : Component
         _ => ChatUsageBucket.Day,
     };
 
-    internal static ChatRunOutcome? ParseOutcome(string? key) => key switch
+    internal static RunRecordOutcome? ParseOutcome(string? key) => key switch
     {
-        "done" => ChatRunOutcome.Done,
-        "error" => ChatRunOutcome.Error,
-        "stopped" => ChatRunOutcome.Stopped,
-        "blocked" => ChatRunOutcome.Blocked,
+        "done" => RunRecordOutcome.Done,
+        "error" => RunRecordOutcome.Error,
+        "stopped" => RunRecordOutcome.Stopped,
+        "blocked" => RunRecordOutcome.Blocked,
         _ => null,
     };
 

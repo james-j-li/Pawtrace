@@ -63,7 +63,7 @@ public sealed partial class PtAiUsage
                     : new BzDialogTitle { Attributes = [Class("truncate text-base font-semibold")], ChildContent = new Slot(() => Text(Title)) }.Render(),
                 Span(Class("truncate text-xs text-muted-foreground tabular-nums"),
                     Text(() => s.Open.Value is { } r ? UsageText.When(r.StartedAt, s.Offset) + " · " + (r.Agent ?? "no agent") + " · " + r.Id : ""))),
-            Swap(() => s.Open.Value is { } r ? ViewEnumConverter<ChatRunOutcome>.Name(r.Outcome) : "", k => k.Length == 0 ? Span(Class("hidden")) : OutcomeBadge(s.Open.Peek()!.Outcome)),
+            Swap(() => s.Open.Value is { } r ? ViewEnumConverter<RunRecordOutcome>.Name(r.Outcome) : "", k => k.Length == 0 ? Span(Class("hidden")) : OutcomeBadge(s.Open.Peek()!.Outcome)),
             sheet
                 ? new BzDrawerClose
                 {

@@ -69,7 +69,7 @@ public static class ChatRunJson
         Add("to", query.To?.ToString("o", CultureInfo.InvariantCulture));
         Add("model", query.Model);
         Add("agent", query.Agent);
-        Add("outcome", query.Outcome is { } o ? ViewEnumConverter<ChatRunOutcome>.Name(o) : null);
+        Add("outcome", query.Outcome is { } o ? ViewEnumConverter<RunRecordOutcome>.Name(o) : null);
         Add("text", query.Text);
         Add("sort", ViewEnumConverter<ChatRunSort>.Name(query.Sort));
         Add("desc", query.Descending ? "true" : "false");
@@ -108,7 +108,7 @@ public static class ChatRunJson
             To = Date("to"),
             Model = Value(get("model")),
             Agent = Value(get("agent")),
-            Outcome = Value(get("outcome")) is { } o ? ParseEnum<ChatRunOutcome>(o, "outcome") : null,
+            Outcome = Value(get("outcome")) is { } o ? ParseEnum<RunRecordOutcome>(o, "outcome") : null,
             Text = Value(get("text")),
             Sort = Value(get("sort")) is { } s ? ParseEnum<ChatRunSort>(s, "sort") : ChatRunSort.Started,
             Descending = Value(get("desc")) is not { } d || !string.Equals(d, "false", StringComparison.OrdinalIgnoreCase),
@@ -171,7 +171,7 @@ public static class ChatRunJson
             Field(r.OutputTokens.ToString(CultureInfo.InvariantCulture));
             Field(r.CachedInputTokens.ToString(CultureInfo.InvariantCulture));
             Field(r.Cost?.ToString("0.######", CultureInfo.InvariantCulture));
-            Field(ViewEnumConverter<ChatRunOutcome>.Name(r.Outcome));
+            Field(ViewEnumConverter<RunRecordOutcome>.Name(r.Outcome));
             Field(r.ToolCalls.ToString(CultureInfo.InvariantCulture));
             Field(r.StepCount.ToString(CultureInfo.InvariantCulture));
             Field(r.Title);

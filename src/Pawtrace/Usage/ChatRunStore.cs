@@ -77,7 +77,7 @@ public sealed record ChatRunQuery
     /// <summary>Runs of this agent (no case).</summary>
     public string? Agent { get; init; }
 
-    public ChatRunOutcome? Outcome { get; init; }
+    public RunRecordOutcome? Outcome { get; init; }
 
     /// <summary>Text in the run's id, title, error, agent, models or tag values (no case).</summary>
     public string? Text { get; init; }

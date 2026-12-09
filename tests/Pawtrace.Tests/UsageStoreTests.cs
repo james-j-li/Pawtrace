@@ -14,7 +14,7 @@ public class UsageStoreTests
         .Add("small", 0.2m, 0.8m);
 
     private static ChatRunRecord Rec(string id, DateTimeOffset at, double ms, string model = "demo-model", string agent = "Support agent",
-        ChatRunOutcome outcome = ChatRunOutcome.Done, long input = 1000, long output = 100, decimal? cost = 0.01m, string? title = null, int tools = 1) => new()
+        RunRecordOutcome outcome = RunRecordOutcome.Done, long input = 1000, long output = 100, decimal? cost = 0.01m, string? title = null, int tools = 1) => new()
         {
             Id = id,
             StartedAt = at,
@@ -29,7 +29,7 @@ public class UsageStoreTests
             ToolCalls = tools,
             StepCount = tools + 1,
             Title = title,
-            Error = outcome == ChatRunOutcome.Error ? "Tool timed out" : null,
+            Error = outcome == RunRecordOutcome.Error ? "Tool timed out" : null,
         };
 
     // ---- the record ---------------------------------------------------------------------------------
@@ -62,7 +62,7 @@ public class UsageStoreTests
         Assert.Equal(13, r.StepCount);
         Assert.Equal(5600, r.DurationMs, 3);
         Assert.Equal(5000, r.FirstTextMs!.Value, 3);
-        Assert.Equal(ChatRunOutcome.Done, r.Outcome);
+        Assert.Equal(RunRecordOutcome.Done, r.Outcome);
         Assert.Equal("Support agent", r.Agent);
     }
 
@@ -83,11 +83,11 @@ public class UsageStoreTests
     }
 
     [Theory]
-    [InlineData("error", ChatRunOutcome.Error)]
-    [InlineData("stopped", ChatRunOutcome.Stopped)]
-    [InlineData("blocked", ChatRunOutcome.Blocked)]
-    [InlineData("tool-failed", ChatRunOutcome.Done)]
-    public void The_outcome_says_error_stopped_or_blocked(string how, ChatRunOutcome expected)
+    [InlineData("error", RunRecordOutcome.Error)]
+    [InlineData("stopped", RunRecordOutcome.Stopped)]
+    [InlineData("blocked", RunRecordOutcome.Blocked)]
+    [InlineData("tool-failed", RunRecordOutcome.Done)]
+    public void The_outcome_says_error_stopped_or_blocked(string how, RunRecordOutcome expected)
     {
         var run = how switch
         {
@@ -163,14 +163,14 @@ public class UsageStoreTests
         Assert.Equal(2, changed);
         var (first, stopped) = (page.Items[0], page.Items[1]);
         Assert.Equal("Where is my order?", first.Title);
-        Assert.Equal(ChatRunOutcome.Done, first.Outcome);
+        Assert.Equal(RunRecordOutcome.Done, first.Outcome);
         Assert.Equal(1200, first.InputTokens);
         Assert.Equal(300, first.CachedInputTokens);
         Assert.Equal((1200 * 2m + 80 * 8m + 300 * 0.5m) / 1_000_000m, first.Cost);
         Assert.Equal("u-42", first.Tags!["user"]);
         Assert.Equal(1, first.ToolCalls);
         Assert.NotNull(first.Steps);
-        Assert.Equal(ChatRunOutcome.Stopped, stopped.Outcome);
+        Assert.Equal(RunRecordOutcome.Stopped, stopped.Outcome);
         Assert.Equal("And the refund?", stopped.Title);
         Assert.Equal(first, await store.GetAsync(first.Id));
     }
@@ -184,9 +184,9 @@ public class UsageStoreTests
         [
             Rec("a", T0, 1200, title: "Refund for order 1042"),
             Rec("b", T0.AddMinutes(10), 300, model: "small", cost: 0.001m),
-            Rec("c", T0.AddMinutes(20), 9000, outcome: ChatRunOutcome.Error, cost: 0.05m),
-            Rec("d", T0.AddHours(2), 800, agent: "Data analyst", outcome: ChatRunOutcome.Blocked, cost: null),
-            Rec("e", T0.AddHours(25), 2500, model: "small", outcome: ChatRunOutcome.Stopped, cost: 0.002m) with { Tags = new Dictionary<string, string> { ["conversation"] = "conv-9" } },
+            Rec("c", T0.AddMinutes(20), 9000, outcome: RunRecordOutcome.Error, cost: 0.05m),
+            Rec("d", T0.AddHours(2), 800, agent: "Data analyst", outcome: RunRecordOutcome.Blocked, cost: null),
+            Rec("e", T0.AddHours(25), 2500, model: "small", outcome: RunRecordOutcome.Stopped, cost: 0.002m) with { Tags = new Dictionary<string, string> { ["conversation"] = "conv-9" } },
         ]);
         return store;
     }
@@ -201,7 +201,7 @@ public class UsageStoreTests
         Assert.Equal("bc", await Ids(new ChatRunQuery { From = T0.AddMinutes(10), To = T0.AddHours(2) }));
         Assert.Equal("be", await Ids(new ChatRunQuery { Model = "SMALL" }));
         Assert.Equal("d", await Ids(new ChatRunQuery { Agent = "data analyst" }));
-        Assert.Equal("c", await Ids(new ChatRunQuery { Outcome = ChatRunOutcome.Error }));
+        Assert.Equal("c", await Ids(new ChatRunQuery { Outcome = RunRecordOutcome.Error }));
         Assert.Equal("a", await Ids(new ChatRunQuery { Text = "order 1042" }));
         Assert.Equal("c", await Ids(new ChatRunQuery { Text = "timed out" }));
         Assert.Equal("e", await Ids(new ChatRunQuery { Text = "conv-9" }));
@@ -418,7 +418,7 @@ public class UsageStoreTests
             To = T0.AddDays(7),
             Model = "demo model",
             Agent = "Support agent",
-            Outcome = ChatRunOutcome.Blocked,
+            Outcome = RunRecordOutcome.Blocked,
             Text = "a&b=c",
             Sort = ChatRunSort.ToolCalls,
             Descending = false,
@@ -448,7 +448,7 @@ public class UsageStoreTests
     [Fact]
     public void Runs_export_as_CSV()
     {
-        var csv = ChatRunJson.ToCsv([Rec("a", T0, 1234.4, title: "Say \"hi\", please"), Rec("b", T0, 5, outcome: ChatRunOutcome.Error, cost: null)], "USD");
+        var csv = ChatRunJson.ToCsv([Rec("a", T0, 1234.4, title: "Say \"hi\", please"), Rec("b", T0, 5, outcome: RunRecordOutcome.Error, cost: null)], "USD");
         var lines = csv.Split("\r\n");
         Assert.StartsWith("id,started,duration_ms,agent,model,models,input_tokens,output_tokens,cached_input_tokens,cost_USD,outcome", lines[0]);
         Assert.Equal("a,2026-12-08T12:00:00.0000000+00:00,1234,Support agent,demo-model,demo-model,1000,100,0,0.01,done,1,2,\"Say \"\"hi\"\", please\",", lines[1]);
@@ -468,7 +468,7 @@ public class UsageStoreTests
         {
             var model = models[rng.Next(3)];
             records[i] = Rec("r" + i, start.AddSeconds(i * 77.76), rng.Next(200, 20_000), model: model,
-                agent: i % 3 == 0 ? "Data analyst" : "Support agent", outcome: rng.Next(50) == 0 ? ChatRunOutcome.Error : ChatRunOutcome.Done,
+                agent: i % 3 == 0 ? "Data analyst" : "Support agent", outcome: rng.Next(50) == 0 ? RunRecordOutcome.Error : RunRecordOutcome.Done,
                 input: rng.Next(100, 5000), output: rng.Next(10, 800), cost: rng.Next(1, 5000) / 100_000m, title: "Question " + i);
         }
 
@@ -493,7 +493,7 @@ public class UsageStoreTests
         var deep = await store.QueryAsync(range with { Sort = ChatRunSort.Duration, Skip = 50_000, Take = 50 });
         var tDeep = clock.Elapsed.TotalMilliseconds;
         clock.Restart();
-        var filtered = await store.QueryAsync(range with { Model = "small", Outcome = ChatRunOutcome.Error, Text = "question 9" });
+        var filtered = await store.QueryAsync(range with { Model = "small", Outcome = RunRecordOutcome.Error, Text = "question 9" });
         var tFiltered = clock.Elapsed.TotalMilliseconds;
         clock.Restart();
         var daily = await store.SummarizeAsync(range, ChatUsageBucket.Day);

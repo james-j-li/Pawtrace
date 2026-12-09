@@ -8,7 +8,7 @@ public class RunStoreTests(SampleServerFixture server) : IClassFixture<SampleSer
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
 
-    private static ChatRunRecord Rec(string id, DateTimeOffset at, string model, ChatRunOutcome outcome = ChatRunOutcome.Done) => new()
+    private static ChatRunRecord Rec(string id, DateTimeOffset at, string model, RunRecordOutcome outcome = RunRecordOutcome.Done) => new()
     {
         Id = id,
         StartedAt = at,
@@ -33,7 +33,7 @@ public class RunStoreTests(SampleServerFixture server) : IClassFixture<SampleSer
         store.Changed += () => changed++;
         var prefix = Guid.NewGuid().ToString("N")[..8];
         await store.SaveAsync(Rec(prefix + "-a", T0, "large"));
-        await store.SaveAsync(Rec(prefix + "-b", T0.AddHours(1), "small", ChatRunOutcome.Error));
+        await store.SaveAsync(Rec(prefix + "-b", T0.AddHours(1), "small", RunRecordOutcome.Error));
         await store.SaveAsync(Rec(prefix + "-c", T0.AddHours(26), "large"));
         Assert.Equal(3, changed);
 
@@ -44,10 +44,10 @@ public class RunStoreTests(SampleServerFixture server) : IClassFixture<SampleSer
         Assert.All(page.Items, r => Assert.Null(r.Steps));
         var one = await store.GetAsync(prefix + "-b");
         Assert.Equal("Hi", Assert.Single(one!.Steps!).Output);
-        Assert.Equal(ChatRunOutcome.Error, one.Outcome);
+        Assert.Equal(RunRecordOutcome.Error, one.Outcome);
         Assert.Null(await store.GetAsync("no-such-run"));
 
-        var errors = await store.QueryAsync(new ChatRunQuery { Text = prefix, Outcome = ChatRunOutcome.Error });
+        var errors = await store.QueryAsync(new ChatRunQuery { Text = prefix, Outcome = RunRecordOutcome.Error });
         Assert.Equal(prefix + "-b", Assert.Single(errors.Items).Id);
 
         var summary = await store.SummarizeAsync(new ChatRunQuery { Text = prefix, From = T0, To = T0.AddDays(2) }, ChatUsageBucket.Day, TimeSpan.FromHours(2));

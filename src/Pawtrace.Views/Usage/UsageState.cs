@@ -219,8 +219,8 @@ internal sealed class UsageState : IDisposable
             var previous = await _store.SummarizeAsync(q.Previous(), ChatUsageBucket.Week, Offset).ConfigureAwait(true);
             var slowest = await _store.QueryAsync(q with { Sort = ChatRunSort.Duration, Take = 5 }).ConfigureAwait(true);
             var costliest = await _store.QueryAsync(q with { Sort = ChatRunSort.Cost, Take = 5 }).ConfigureAwait(true);
-            var failures = q.Outcome is null or ChatRunOutcome.Error
-                ? (await _store.QueryAsync(q with { Outcome = ChatRunOutcome.Error, Take = 5 }).ConfigureAwait(true)).Items
+            var failures = q.Outcome is null or RunRecordOutcome.Error
+                ? (await _store.QueryAsync(q with { Outcome = RunRecordOutcome.Error, Take = 5 }).ConfigureAwait(true)).Items
                 : Array.Empty<ChatRunRecord>();
             if (me != _load || _disposed)
             {

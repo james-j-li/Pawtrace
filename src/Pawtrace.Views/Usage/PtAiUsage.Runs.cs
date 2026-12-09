@@ -191,16 +191,16 @@ public sealed partial class PtAiUsage
                 Span(r.Cost is { } c ? UsageText.Money((double)c, s.Currency) : "no price"),
                 Span(r.ToolCalls == 1 ? "1 tool" : r.ToolCalls.ToString(CultureInfo.InvariantCulture) + " tools"))));
 
-    internal static Node OutcomeBadge(ChatRunOutcome outcome) => new BzBadge
+    internal static Node OutcomeBadge(RunRecordOutcome outcome) => new BzBadge
     {
         Variant = outcome switch
         {
-            ChatRunOutcome.Error => BadgeVariant.Destructive,
-            ChatRunOutcome.Blocked => BadgeVariant.Warning,
-            ChatRunOutcome.Stopped => BadgeVariant.Outline,
+            RunRecordOutcome.Error => BadgeVariant.Destructive,
+            RunRecordOutcome.Blocked => BadgeVariant.Warning,
+            RunRecordOutcome.Stopped => BadgeVariant.Outline,
             _ => BadgeVariant.Secondary,
         },
-        Attributes = [Attr("data-outcome", ViewEnumConverter<ChatRunOutcome>.Name(outcome)), Class("shrink-0")],
+        Attributes = [Attr("data-outcome", ViewEnumConverter<RunRecordOutcome>.Name(outcome)), Class("shrink-0")],
         ChildContent = new Slot(() => UsageText.OutcomeWord(outcome)),
     }.Render();
 
@@ -314,7 +314,7 @@ internal static class UsageGrid
             GridColumns.Text<ChatRunRecord>("output_tokens", "output_tokens", r => r.OutputTokens.ToString(CultureInfo.InvariantCulture)),
             GridColumns.Text<ChatRunRecord>("cached_input_tokens", "cached_input_tokens", r => r.CachedInputTokens.ToString(CultureInfo.InvariantCulture)),
             GridColumns.Text<ChatRunRecord>("cost", "cost", r => r.Cost?.ToString("0.######", CultureInfo.InvariantCulture)),
-            GridColumns.Text<ChatRunRecord>("outcome", "outcome", r => ViewEnumConverter<ChatRunOutcome>.Name(r.Outcome)),
+            GridColumns.Text<ChatRunRecord>("outcome", "outcome", r => ViewEnumConverter<RunRecordOutcome>.Name(r.Outcome)),
             GridColumns.Text<ChatRunRecord>("tool_calls", "tool_calls", r => r.ToolCalls.ToString(CultureInfo.InvariantCulture)),
             GridColumns.Text<ChatRunRecord>("steps", "steps", r => r.StepCount.ToString(CultureInfo.InvariantCulture)),
             GridColumns.Text<ChatRunRecord>("title", "title", r => r.Title),

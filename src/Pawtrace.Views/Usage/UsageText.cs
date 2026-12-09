@@ -145,11 +145,11 @@ internal static class UsageText
         return f.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture) + " – " + t.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
     }
 
-    public static string OutcomeWord(ChatRunOutcome outcome) => outcome switch
+    public static string OutcomeWord(RunRecordOutcome outcome) => outcome switch
     {
-        ChatRunOutcome.Error => "Error",
-        ChatRunOutcome.Stopped => "Stopped",
-        ChatRunOutcome.Blocked => "Blocked",
+        RunRecordOutcome.Error => "Error",
+        RunRecordOutcome.Stopped => "Stopped",
+        RunRecordOutcome.Blocked => "Blocked",
         _ => "Done",
     };
 

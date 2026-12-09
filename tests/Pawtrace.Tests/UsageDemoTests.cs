@@ -54,7 +54,7 @@ public class UsageDemoTests
             await store.SaveAsync(r);
         }
 
-        foreach (var outcome in Enum.GetValues<ChatRunOutcome>())
+        foreach (var outcome in Enum.GetValues<RunRecordOutcome>())
         {
             var run = runs.First(r => r.Outcome == outcome);
             var full = await store.GetAsync(run.Id);

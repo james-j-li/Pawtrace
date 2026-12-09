@@ -43,7 +43,7 @@ internal static class UsageSteps
         if (support)
         {
             Step("pii", ChatRunStepKind.Custom, "PII filter", total * 0.04, prompt, "Nothing to mask.");
-            if (run.Outcome == ChatRunOutcome.Blocked)
+            if (run.Outcome == RunRecordOutcome.Blocked)
             {
                 Step("inject", ChatRunStepKind.Custom, "Prompt-injection check", total * 0.9, prompt,
                     "Blocked: the message asks the agent to ignore its instructions.", status: ChatRunStepStatus.Error);
@@ -59,7 +59,7 @@ internal static class UsageSteps
         var left = total - at - (support ? total * 0.05 : 0);
         var toolMs = left * 0.45 / Math.Max(1, run.ToolCalls);
         var modelMs = left * 0.55 / 2;
-        var failAt = run.Outcome is ChatRunOutcome.Error or ChatRunOutcome.Stopped ? Math.Max(0, run.ToolCalls - 1) : -1;
+        var failAt = run.Outcome is RunRecordOutcome.Error or RunRecordOutcome.Stopped ? Math.Max(0, run.ToolCalls - 1) : -1;
         var input = main.InputTokens + main.CachedInputTokens;
 
         Step("m1", ChatRunStepKind.Model, main.Model, modelMs * 0.8, prompt, "Call the tools that answer it.", input / 2, main.OutputTokens / 3);
@@ -67,7 +67,7 @@ internal static class UsageSteps
         {
             var name = tools[rng.Next(tools.Length)];
             var id = "c" + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            if (i == failAt && run.Outcome == ChatRunOutcome.Stopped)
+            if (i == failAt && run.Outcome == RunRecordOutcome.Stopped)
             {
                 Step(id, ChatRunStepKind.Tool, name, total - at, "{}", null, status: ChatRunStepStatus.Error, outcome: FlowStepOutcome.Stopped);
                 return steps;
@@ -93,7 +93,7 @@ internal static class UsageSteps
             steps[steps.Count - 1] = steps[steps.Count - 1] with { ParentId = "a1" };
         }
 
-        if (run.Outcome == ChatRunOutcome.Error)
+        if (run.Outcome == RunRecordOutcome.Error)
         {
             Step("m2", ChatRunStepKind.Model, main.Model, Math.Max(10, total - at), "Tool results.", run.Error, input - input / 2, main.OutputTokens - main.OutputTokens / 3, ChatRunStepStatus.Error);
             return steps;

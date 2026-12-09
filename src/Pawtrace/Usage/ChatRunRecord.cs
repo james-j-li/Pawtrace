@@ -12,8 +12,8 @@ using Pawtrace.Views;
 namespace Pawtrace.Usage;
 
 /// <summary>How a run ended.</summary>
-[JsonConverter(typeof(ViewEnumConverter<ChatRunOutcome>))]
-public enum ChatRunOutcome
+[JsonConverter(typeof(ViewEnumConverter<RunRecordOutcome>))]
+public enum RunRecordOutcome
 {
     /// <summary>It answered.</summary>
     Done,
@@ -115,7 +115,7 @@ public sealed record ChatRunRecord
     /// <summary>What the run cost, in the price list's currency; null when no model of it is priced.</summary>
     public decimal? Cost { get; init; }
 
-    public ChatRunOutcome Outcome { get; init; }
+    public RunRecordOutcome Outcome { get; init; }
 
     public int ToolCalls { get; init; }
 
@@ -220,10 +220,10 @@ public sealed record ChatRunRecord
             models.Add(new ChatModelUsage { Model = model, InputTokens = input, OutputTokens = output, CachedInputTokens = read, Cost = cost });
         }
 
-        var outcome = run.Error is { Length: > 0 } ? ChatRunOutcome.Error
-            : run.Stopped ? ChatRunOutcome.Stopped
-            : run.Steps.Any(s => s.Kind == ChatRunStepKind.Custom && s.Status == ChatRunStepStatus.Error && s.Outcome == FlowStepOutcome.Ran) ? ChatRunOutcome.Blocked
-            : ChatRunOutcome.Done;
+        var outcome = run.Error is { Length: > 0 } ? RunRecordOutcome.Error
+            : run.Stopped ? RunRecordOutcome.Stopped
+            : run.Steps.Any(s => s.Kind == ChatRunStepKind.Custom && s.Status == ChatRunStepStatus.Error && s.Outcome == FlowStepOutcome.Ran) ? RunRecordOutcome.Blocked
+            : RunRecordOutcome.Done;
 
         var end = run.EndedAt ?? now;
         return new ChatRunRecord
@@ -276,7 +276,7 @@ public sealed record ChatRunRecord
             s.Input, s.Output, s.InputTokens, s.OutputTokens, s.Outcome)).ToArray();
         return new FlowRun(start, steps, At(DurationMs),
             FirstTextMs is { } first ? At(first) : null,
-            Error, Model, InputTokens, OutputTokens, Outcome == ChatRunOutcome.Stopped, Id);
+            Error, Model, InputTokens, OutputTokens, Outcome == RunRecordOutcome.Stopped, Id);
     }
 
     /// <summary>Whether <paramref name="model"/> is one of the run's models (no case).</summary>

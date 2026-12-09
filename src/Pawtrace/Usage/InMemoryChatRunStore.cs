@@ -630,15 +630,15 @@ public sealed class InMemoryChatRunStore : IChatRunStore
 
             var r = _records[i];
             runs[at]++;
-            switch ((ChatRunOutcome)row.Outcome)
+            switch ((RunRecordOutcome)row.Outcome)
             {
-                case ChatRunOutcome.Error:
+                case RunRecordOutcome.Error:
                     errors[at]++;
                     break;
-                case ChatRunOutcome.Stopped:
+                case RunRecordOutcome.Stopped:
                     stopped[at]++;
                     break;
-                case ChatRunOutcome.Blocked:
+                case RunRecordOutcome.Blocked:
                     blocked[at]++;
                     break;
             }
@@ -670,7 +670,7 @@ public sealed class InMemoryChatRunStore : IChatRunStore
                 }
 
                 modelMs[mi] += row.Duration;
-                if (row.Outcome == (byte)ChatRunOutcome.Error)
+                if (row.Outcome == (byte)RunRecordOutcome.Error)
                 {
                     modelErrors[mi]++;
                 }

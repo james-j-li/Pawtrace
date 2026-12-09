@@ -192,11 +192,11 @@ public static class UsageData
 
         // Outcome: rare errors, stops and blocks; in the burst a third of the large model's runs fail.
         var o = rng.Next();
-        var outcome = burst && model == LargeModel && o < 0.38 ? ChatRunOutcome.Error
-            : o < 0.011 ? ChatRunOutcome.Error
-            : o < 0.026 ? ChatRunOutcome.Stopped
-            : support && o < 0.034 ? ChatRunOutcome.Blocked
-            : ChatRunOutcome.Done;
+        var outcome = burst && model == LargeModel && o < 0.38 ? RunRecordOutcome.Error
+            : o < 0.011 ? RunRecordOutcome.Error
+            : o < 0.026 ? RunRecordOutcome.Stopped
+            : support && o < 0.034 ? RunRecordOutcome.Blocked
+            : RunRecordOutcome.Done;
 
         // Tokens and time by model; a blocked run never reaches the model.
         var (inMean, outMean, msMean) = model switch
@@ -218,18 +218,18 @@ public static class UsageData
             msMean *= 2.4;
         }
 
-        var tools = outcome == ChatRunOutcome.Blocked ? 0 : 1 + (int)(rng.Next() * (support ? 4 : 3));
-        var input = outcome == ChatRunOutcome.Blocked ? 0 : (long)(inMean * LogNormal(rng, 0.45));
-        var output = outcome == ChatRunOutcome.Blocked ? 0 : (long)(outMean * LogNormal(rng, 0.55));
+        var tools = outcome == RunRecordOutcome.Blocked ? 0 : 1 + (int)(rng.Next() * (support ? 4 : 3));
+        var input = outcome == RunRecordOutcome.Blocked ? 0 : (long)(inMean * LogNormal(rng, 0.45));
+        var output = outcome == RunRecordOutcome.Blocked ? 0 : (long)(outMean * LogNormal(rng, 0.55));
         var cached = model == SmallModel || input == 0 ? 0 : (long)(input * (0.15 + 0.35 * rng.Next()));
         input -= cached;
-        var ms = outcome == ChatRunOutcome.Blocked ? 500 + rng.Next() * 400 : msMean * LogNormal(rng, 0.5) + tools * 350 * rng.Next();
-        if (outcome == ChatRunOutcome.Error)
+        var ms = outcome == RunRecordOutcome.Blocked ? 500 + rng.Next() * 400 : msMean * LogNormal(rng, 0.5) + tools * 350 * rng.Next();
+        if (outcome == RunRecordOutcome.Error)
         {
             ms = burst ? 30_000 + rng.Next() * 4000 : ms * (0.4 + rng.Next());
             output = (long)(output * 0.2);
         }
-        else if (outcome == ChatRunOutcome.Stopped)
+        else if (outcome == RunRecordOutcome.Stopped)
         {
             ms *= 0.6;
             output = (long)(output * 0.4);
@@ -247,19 +247,19 @@ public static class UsageData
         }
 
         Add(model, input, output, cached);
-        if (support && model == LargeModel && outcome == ChatRunOutcome.Done && rng.Next() < 0.2)
+        if (support && model == LargeModel && outcome == RunRecordOutcome.Done && rng.Next() < 0.2)
         {
             Add(SmallModel, (long)(900 * LogNormal(rng, 0.3)), (long)(80 * LogNormal(rng, 0.3)), 0);
         }
 
         var questions = support ? SupportQuestions : AnalystQuestions;
-        var title = outcome == ChatRunOutcome.Blocked ? SupportQuestions[15] : questions[(int)(rng.Next() * (support ? questions.Length - 1 : questions.Length))];
+        var title = outcome == RunRecordOutcome.Blocked ? SupportQuestions[15] : questions[(int)(rng.Next() * (support ? questions.Length - 1 : questions.Length))];
         return new ChatRunRecord
         {
             Id = "gen-" + n.ToString("x5", System.Globalization.CultureInfo.InvariantCulture),
             StartedAt = at,
             DurationMs = Math.Round(ms),
-            FirstTextMs = outcome is ChatRunOutcome.Done or ChatRunOutcome.Blocked ? Math.Round(ms * (0.55 + 0.3 * rng.Next())) : null,
+            FirstTextMs = outcome is RunRecordOutcome.Done or RunRecordOutcome.Blocked ? Math.Round(ms * (0.55 + 0.3 * rng.Next())) : null,
             Agent = agent,
             Model = model,
             Models = models,
@@ -269,8 +269,8 @@ public static class UsageData
             Cost = cost,
             Outcome = outcome,
             ToolCalls = tools,
-            StepCount = tools + (outcome == ChatRunOutcome.Blocked ? 2 : 5),
-            Error = outcome == ChatRunOutcome.Error ? (burst && model == LargeModel ? Errors[0] : Errors[1 + (int)(rng.Next() * 3)]) : null,
+            StepCount = tools + (outcome == RunRecordOutcome.Blocked ? 2 : 5),
+            Error = outcome == RunRecordOutcome.Error ? (burst && model == LargeModel ? Errors[0] : Errors[1 + (int)(rng.Next() * 3)]) : null,
             Title = title,
             Tags = new Tags("u-" + (1000 + (int)(rng.Next() * 4000)).ToString(System.Globalization.CultureInfo.InvariantCulture)),
         };
