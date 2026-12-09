@@ -17,6 +17,7 @@ public sealed class App : Component
                 Route("/", LandingPage.Build),
                 Route("/flow", FlowPage.Build),
                 Route("/data", DataPage.Build),
+                Route("/usage", UsagePage.Build),
                 Route("/how-it-works", HowItWorksPage.Build)));
     }
 }

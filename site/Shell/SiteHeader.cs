@@ -6,7 +6,7 @@ using static NetWasm.UI.Html;
 namespace Site;
 
 /// <summary>
-/// The sticky top bar: the mark, the pages, the colour preset (Nova / Nova Calm, labelled "Calm" so the bar fits a phone) and light or dark. Its
+/// The sticky top bar: the mark, the pages (demo, data, usage, guide), the colour preset (Nova / Nova Calm, labelled "Calm" so the bar fits a phone) and light or dark. Its
 /// height is --site-header (site.css), compact on a short screen; on a touch screen every control is at
 /// least 40px square.
 /// </summary>
@@ -21,6 +21,7 @@ public sealed class SiteHeader : Component
                 Nav(Class("ms-0 flex min-w-0 items-center gap-0.5 text-sm whitespace-nowrap sm:ms-4 sm:gap-1"), Attr("aria-label", "Main"),
                     NavItem("/flow", "Demo", "Demo"),
                     NavItem("/data", "Ask your data", "Data"),
+                    NavItem("/usage", "AI usage", "Usage"),
                     NavItem("/how-it-works", "How it works", "Guide")),
                 Div(Class("ms-auto flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-2"),
                     new BzPresetSwitcher

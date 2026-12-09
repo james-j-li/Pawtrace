@@ -36,6 +36,13 @@ public static class LandingPage
                         {
                             Size = ButtonSize.Lg,
                             Variant = ButtonVariant.Outline,
+                            RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => Link("/usage", Spread(p.Attributes), Attr("id", "open-usage"),
+                                "AI usage")),
+                        },
+                        new BzButton
+                        {
+                            Size = ButtonSize.Lg,
+                            Variant = ButtonVariant.Outline,
                             RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => Link("/how-it-works", Spread(p.Attributes), Attr("id", "open-how-it-works"),
                                 "How it connects to your agent")),
                         },
@@ -46,12 +53,14 @@ public static class LandingPage
                             RenderAs = new Slot<BlaizioNw.BzRenderProps>(p => A(Href(Links.Repository), Attr("target", "_blank"), Attr("rel", "noopener"), Spread(p.Attributes),
                                 new BzIcon { Icon = SiteIcons.Github, Attributes = [Class("size-4")] }, "GitHub")),
                         }))),
-            Section(Class("mx-auto grid max-w-5xl gap-4 px-6 py-16 sm:grid-cols-2 lg:grid-cols-4"),
+            Section(Class("mx-auto grid max-w-5xl gap-4 px-6 py-16 sm:grid-cols-2 lg:grid-cols-3"),
                 Feature("Agent flow", "The agent as it is built: input guardrails, the model, its tools and sub-agents, output checks. " +
                     "A run lights up the path live; pick any node to see its calls."),
                 Feature("Run inspector", "Every step of a reply on a time axis, nested by parent, with duration, tokens, input and output."),
                 Feature("Replay", "Scrub a finished run to see the state at any moment, or play it back at up to four times speed."),
-                Feature("Views in the chat", "The agent answers with a chart, a table, figures or a timeline it asks for by tool call; checked first, drawn from a million rows if need be.")),
+                Feature("Views in the chat", "The agent answers with a chart, a table, figures or a timeline it asks for by tool call; checked first, drawn from a million rows if need be."),
+                Feature("AI usage", "Tokens, cost, errors and latency over every run, by model and agent, against the period before; any run opens in its waterfall. 100,000 runs in the demo."),
+                Feature("Your own agent", "Pawtrace.AgUi connects the chat and the flow to an agent on your server over AG-UI, approvals included; a sample runs on Microsoft Agent Framework.")),
             Section(Class("mx-auto max-w-3xl px-6 pb-20 text-sm text-muted-foreground"),
                 P(Class("text-pretty"),
                     "Pawtrace reads the chat model of ", A(Href(Links.Blaizio), Class("text-foreground underline underline-offset-4"), "BlaizioNw"),

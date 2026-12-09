@@ -53,6 +53,12 @@ public sealed class DemoOptions
 
     /// <summary>What goes above the note over the flow, if anything (Pawtrace's site: its live-agent bar).</summary>
     public Func<Node>? Toolbar { get; set; }
+
+    /// <summary>
+    /// Where the demo's finished runs are recorded (priced with <see cref="UsageData.Pricing"/>), so the
+    /// AI usage demo shows them: <see cref="UsageData.Store"/> by default; null records nothing.
+    /// </summary>
+    public Pawtrace.Usage.IChatRunStore? RunStore { get; set; } = UsageData.Store;
 }
 
 /// <summary>What a demo puts into the shared workspace: its prompts, its datasets and its intro.</summary>
@@ -87,6 +93,10 @@ public static class DemoWorkspace
         }
 
         var session = new ChatSession(responder);
+        if (options.RunStore is { } runStore)
+        {
+            Pawtrace.Usage.PtRunRecorder.Attach(session, runStore, UsageData.Pricing, blueprint.Name);
+        }
 
         // The run the debugger shows: a reply picked from the chat, else the latest (live).
         var picked = new Signal<ChatRun?>(null);

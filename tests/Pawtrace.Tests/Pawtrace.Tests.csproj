@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Pawtrace/Pawtrace.csproj" />
     <ProjectReference Include="../../src/Pawtrace.Views/Pawtrace.Views.csproj" />
+    <ProjectReference Include="../../samples/Pawtrace.Demos/Pawtrace.Demos.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
