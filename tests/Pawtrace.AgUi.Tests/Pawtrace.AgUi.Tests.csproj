@@ -10,6 +10,7 @@
     <NoWarn>$(NoWarn);MEAI001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="NwUi.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
@@ -17,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Pawtrace.AgUi/Pawtrace.AgUi.csproj" />
+    <ProjectReference Include="../../samples/Pawtrace.Sample.Server/Pawtrace.Sample.Server.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

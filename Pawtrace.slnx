@@ -3,6 +3,9 @@
     <Project Path="src/Pawtrace/Pawtrace.csproj" />
     <Project Path="src/Pawtrace.AgUi/Pawtrace.AgUi.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Pawtrace.Sample.Server/Pawtrace.Sample.Server.csproj" />
+  </Folder>
   <Folder Name="/site/">
     <Project Path="site/Pawtrace.Site.csproj" />
   </Folder>
