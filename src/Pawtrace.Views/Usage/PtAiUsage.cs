@@ -132,7 +132,7 @@ public sealed partial class PtAiUsage : Component
                     Options = RangeSegments,
                     Value = s.RangeKey,
                     Label = "Time range",
-                    Attributes = [Attr("data-slot", "usage-range"), Class("min-w-0 flex-1 [&_button]:flex-1 [&_button]:px-2 [&_button]:whitespace-nowrap @3xl/usage:flex-none @3xl/usage:[&_button]:px-3 pointer-coarse:h-12 pointer-coarse:[&_button]:h-11 pointer-coarse:[&_button]:min-w-11")],
+                    Attributes = [Attr("data-slot", "usage-range"), Class("min-w-0 flex-1 [&_button]:flex-auto [&_button]:px-2 [&_button]:whitespace-nowrap @3xl/usage:flex-none @3xl/usage:[&_button]:px-3 pointer-coarse:h-12 pointer-coarse:[&_button]:h-11 pointer-coarse:[&_button]:min-w-11")],
                 },
                 new BzButton
                 {

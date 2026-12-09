@@ -282,7 +282,7 @@ internal static class UsageGrid
                         Text(text));
                 },
             },
-            Fixed(GridColumns.Text<ChatRunRecord>("title", "Question", r => r.Title ?? r.Id), 280, sortable: false),
+            Fixed(GridColumns.Text<ChatRunRecord>("title", "Question", r => r.Title ?? r.Id), 400, sortable: false),
             Fixed(GridColumns.Status<ChatRunRecord>("outcome", "Outcome", r => UsageText.OutcomeWord(r.Outcome), o => o switch
             {
                 "Error" => "negative",

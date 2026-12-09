@@ -186,7 +186,7 @@ internal sealed class UsageState : IDisposable
         }
 
         var runs = summary.Totals.Runs;
-        return UsageText.Count(runs) + (runs == 1 ? " run · " : " runs · ") + UsageText.SpanText(_span.From, _span.To, Offset) + " · " + UsageText.Zone(Offset);
+        return runs.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (runs == 1 ? " run · " : " runs · ") + UsageText.SpanText(_span.From, _span.To, Offset) + " · " + UsageText.Zone(Offset);
     }
 
     private (DateTimeOffset From, DateTimeOffset To) _span;

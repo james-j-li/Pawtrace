@@ -216,7 +216,7 @@ public static class DemoWorkspace
             return Spread();
         }
 
-        const string Classes = "font-medium text-foreground underline underline-offset-4 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
+        const string Classes = "font-medium text-foreground underline underline-offset-4 pointer-coarse:inline-block pointer-coarse:py-3.5 pointer-coarse:-my-3.5";
         return href.StartsWith("http://", StringComparison.Ordinal) || href.StartsWith("https://", StringComparison.Ordinal)
             ? A(Href(href), Attr("target", "_blank"), Attr("rel", "noopener"), Attr("id", "demo-how-it-works"), Class(Classes), label)
             : Link(href, Attr("id", "demo-how-it-works"), Class(Classes), label);

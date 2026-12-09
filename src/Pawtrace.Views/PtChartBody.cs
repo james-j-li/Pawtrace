@@ -170,11 +170,17 @@ internal sealed class PtSvgChart : Component
         }
 
         Func<double, string>? xFormat = null;
+        Func<int, double>? xValue = x.IsNumeric ? r => x.NumberAt(r) : null;
         if (x.Type == ChatColumnType.Date && rows.Length > 0)
         {
             var span = x.NumberAt(rows[rows.Length - 1]) - x.NumberAt(rows[0]);
             var pattern = span > 400 * 86_400_000d ? "MMM yyyy" : span > 2 * 86_400_000d ? "MMM d" : "HH:mm";
-            xFormat = v => ChatValues.Date(v, pattern);
+            // BzChart rounds its x range and ticks to 1, 2 or 5 times a power of ten. In milliseconds those
+            // fall between days (Dec 6 → "Dec 9" two ticks on); in days or hours they fall on midnights and
+            // whole hours, and the range ends at most one tick past the data.
+            var step = span > 2 * 86_400_000d ? 86_400_000d : 3_600_000d;
+            xValue = r => x.NumberAt(r) / step;
+            xFormat = v => ChatValues.Date(v * step, pattern);
         }
         else if (x.Type == ChatColumnType.Number)
         {
@@ -185,7 +191,7 @@ internal sealed class PtSvgChart : Component
         {
             Data = new Prop<IReadOnlyList<int>>(rows),
             Label = x.IsNumeric ? null : r => x.Display(r),
-            XValue = x.IsNumeric ? r => x.NumberAt(r) : null,
+            XValue = xValue,
             XFormatter = xFormat,
             Width = w,
             Height = h,
@@ -194,7 +200,7 @@ internal sealed class PtSvgChart : Component
             AriaLabel = title,
             Series = series,
             Grid = new BzChartGrid(),
-            XAxis = new BzChartXAxis { TickCount = Math.Max(2, Math.Min(8, w / 110)) },
+            XAxis = new BzChartXAxis { TickCount = Math.Max(2, Math.Min(8, w / (x.Type == ChatColumnType.Date ? 55 : 110))) },
             YAxis = new BzChartYAxis { TickCount = h < 200 ? 3 : 4, Formatter = ChatValues.Compact },
             Tooltip = new BzChartTooltip(),
         }.Render();
