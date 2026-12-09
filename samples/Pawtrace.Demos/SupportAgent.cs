@@ -1,14 +1,15 @@
 // The demo's scripted support agent: no network, no model. Its blueprint (what PtAgentFlow draws) and
 // a responder that plays one of three runs, emitting the steps a real agent server would stream:
 // guardrails as Custom steps, model calls as Model steps with tokens, tools, an approval and a
-// sub-agent's hand-off. The waits make the live view watchable; /flow?fast=1 shortens them for tests.
+// sub-agent's hand-off. The waits make the live view watchable; DemoOptions.Fast (/flow?fast=1 on
+// Pawtrace's site) shortens them for tests.
 using System.Runtime.CompilerServices;
 using BlaizioNw.Ui;
 using Pawtrace;
 
-namespace Site;
+namespace Pawtrace.Demos;
 
-internal static class SupportAgent
+public static class SupportAgent
 {
     public const string Model = "demo-model-large";
     public const string SmallModel = "demo-model-small";

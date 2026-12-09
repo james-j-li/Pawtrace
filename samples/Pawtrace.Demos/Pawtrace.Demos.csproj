@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Pawtrace.Demos: the scripted demos, ready to place in a page. The support agent (its blueprint and
+    three scenarios: a refund with an approval, a tool that fails, a blocked injection) and the data
+    analyst (its datasets, made in the browser, and four questions answered with views), each in a
+    chat beside the agent debugger: SupportAgentDemo.Render and DataAnalystDemo.Render. Pawtrace's site
+    shows them at /flow and /data; BlaizioNw's website shows them too (it holds Pawtrace as a
+    submodule). Not packed. netstandard2.1 like Pawtrace. Its classes are compiled by the host's
+    Tailwind build (styles/pawtrace.source.css).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Pawtrace.Demos</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pawtrace/Pawtrace.csproj" />
+    <ProjectReference Include="../../src/Pawtrace.Views/Pawtrace.Views.csproj" />
+  </ItemGroup>
+</Project>

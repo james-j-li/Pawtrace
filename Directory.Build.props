@@ -15,11 +15,22 @@
     Where BlaizioNw comes from. By default the projects use the BlaizioNw packages from NuGet
     (versions in Directory.Packages.props). To build against BlaizioNw's source instead, for work that
     needs an unreleased change, pass -p:UseBlaizioSource=true: the projects then reference the
-    external/blaizio-netwasm submodule. The styles build always reads the submodule (BlaizioNw's
-    Tailwind input), so keep it pinned to the release the packages come from.
+    BlaizioNw repository at $(BlaizioSourceRoot), by default the external/blaizio-netwasm submodule.
+    The styles build always reads the submodule (BlaizioNw's Tailwind input), so keep it pinned to the
+    release the packages come from.
+
+    A repository that holds Pawtrace as a submodule and has BlaizioNw's source itself (BlaizioNw's own
+    website does) puts a pawtrace.host.props in a folder above Pawtrace's, which is imported first:
+    there it sets UseBlaizioSource to true and BlaizioSourceRoot to its own root, so Pawtrace is
+    compiled against the host's BlaizioNw and no second copy of BlaizioNw is built. See CONTRIBUTING.md.
   -->
   <PropertyGroup>
+    <_PawtraceHostDir>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)..', 'pawtrace.host.props'))</_PawtraceHostDir>
+  </PropertyGroup>
+  <Import Project="$(_PawtraceHostDir)/pawtrace.host.props" Condition="'$(_PawtraceHostDir)' != ''" />
+  <PropertyGroup>
     <UseBlaizioSource Condition="'$(UseBlaizioSource)' == ''">false</UseBlaizioSource>
-    <BlaizioSource>$(MSBuildThisFileDirectory)external/blaizio-netwasm/src/</BlaizioSource>
+    <BlaizioSourceRoot Condition="'$(BlaizioSourceRoot)' == ''">$(MSBuildThisFileDirectory)external/blaizio-netwasm/</BlaizioSourceRoot>
+    <BlaizioSource>$([MSBuild]::EnsureTrailingSlash('$(BlaizioSourceRoot)'))src/</BlaizioSource>
   </PropertyGroup>
 </Project>

@@ -5,6 +5,7 @@
     <Project Path="src/Pawtrace.Views/Pawtrace.Views.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Pawtrace.Demos/Pawtrace.Demos.csproj" />
     <Project Path="samples/Pawtrace.Sample.Server/Pawtrace.Sample.Server.csproj" />
   </Folder>
   <Folder Name="/site/">
