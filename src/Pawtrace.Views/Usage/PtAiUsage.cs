@@ -144,7 +144,7 @@ public sealed partial class PtAiUsage : Component
                         Attr("data-slot", "usage-filters-toggle"),
                         Attr("aria-expanded", () => s.FiltersOpen.Value ? "true" : "false"),
                         Attr("aria-controls", "usage-filters"),
-                        Class("shrink-0 gap-1.5 @3xl/usage:hidden pointer-coarse:h-11 pointer-coarse:px-3"),
+                        Class("shrink-0 gap-1.5 @3xl/usage:hidden pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:px-3"),
                     ],
                     ChildContent = new Slot(() => new Content[]
                     {
