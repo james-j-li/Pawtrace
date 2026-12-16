@@ -149,7 +149,8 @@ public sealed partial class PtAiUsage : Component
                     ChildContent = new Slot(() => new Content[]
                     {
                         new BzIcon { Icon = BzGlyphs.Adjustments, Attributes = [Class("size-4")] },
-                        Span("Filters"),
+                        // Under ~22rem the range and this button share one row: the word goes (screen readers keep it).
+                        Span(Class("@max-[22rem]/usage:sr-only"), "Filters"),
                         When(() => s.FilterCount() > 0, () => Span(Attr("data-slot", "usage-filter-count"),
                             Class("inline-flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-medium text-primary-foreground tabular-nums"),
                             Text(() => s.FilterCount().ToString(CultureInfo.InvariantCulture)))),
