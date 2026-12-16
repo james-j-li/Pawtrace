@@ -14,6 +14,9 @@
     <NoWarn>$(NoWarn);MEAI001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Agent Framework brings System.Text.Json 11.0.0, which has high-severity advisories (GHSA-mr7c-36pq-2g89,
+         GHSA-jhxf-6qff-p2jg); pin the fixed 11.0.1 here (the libraries stay on 10.x, see Directory.Packages.props). -->
+    <PackageReference Include="System.Text.Json" VersionOverride="11.0.1" />
     <PackageReference Include="Microsoft.Agents.AI.Hosting.AGUI.AspNetCore" />
     <PackageReference Include="Microsoft.Agents.AI.Foundry" />
     <PackageReference Include="Microsoft.Agents.AI.OpenAI" />
