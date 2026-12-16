@@ -144,12 +144,13 @@ public sealed partial class PtAiUsage : Component
                         Attr("data-slot", "usage-filters-toggle"),
                         Attr("aria-expanded", () => s.FiltersOpen.Value ? "true" : "false"),
                         Attr("aria-controls", "usage-filters"),
-                        Class("shrink-0 gap-1.5 @3xl/usage:hidden pointer-coarse:h-11 pointer-coarse:px-3"),
+                        Class("shrink-0 gap-1.5 @3xl/usage:hidden pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:px-3"),
                     ],
                     ChildContent = new Slot(() => new Content[]
                     {
                         new BzIcon { Icon = BzGlyphs.Adjustments, Attributes = [Class("size-4")] },
-                        Span("Filters"),
+                        // Under ~22rem the range and this button share one row: the word goes (screen readers keep it).
+                        Span(Class("@max-[22rem]/usage:sr-only"), "Filters"),
                         When(() => s.FilterCount() > 0, () => Span(Attr("data-slot", "usage-filter-count"),
                             Class("inline-flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-medium text-primary-foreground tabular-nums"),
                             Text(() => s.FilterCount().ToString(CultureInfo.InvariantCulture)))),

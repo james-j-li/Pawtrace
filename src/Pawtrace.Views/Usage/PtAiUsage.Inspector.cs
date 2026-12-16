@@ -44,7 +44,7 @@ public sealed partial class PtAiUsage
                     Attributes =
                     [
                         Attr("data-slot", "usage-run-sheet"),
-                        Class("pt-usage-run pt-view-sheet h-[100dvh]! max-h-[100dvh]! gap-0 rounded-none! pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-card-foreground"),
+                        Class("pt-usage-run pt-view-sheet h-[100dvh]! max-h-[100dvh]! gap-0! rounded-none! pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-card-foreground"),
                     ],
                     ChildContent = new Slot(() => new Content[] { RunHeader(s, sheet: true), RunBody(s, blueprints) }),
                 }),
@@ -138,7 +138,7 @@ public sealed partial class PtAiUsage
                     new BzIcon { Icon = BzGlyphs.AlertTriangle, Attributes = [Class("mt-0.5 size-4 shrink-0 text-destructive")] },
                     Span(Class("min-w-0 break-words"), error))
                 : Spread(),
-            El("dl", Class("grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 text-sm min-[30rem]:grid-cols-2 lg:grid-cols-3"),
+            El("dl", Class("m-0 grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 text-sm min-[30rem]:grid-cols-2 lg:grid-cols-3"),
                 Spread(items.Select(i => (Content)Div(Class("flex min-w-0 flex-col"),
                     El("dt", Class("text-xs text-muted-foreground"), i.Item1),
                     El("dd", Class("m-0 break-words tabular-nums"), i.Item2))).ToArray())));
