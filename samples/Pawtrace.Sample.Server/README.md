@@ -51,7 +51,7 @@ step.
 ## Open the Pawtrace site against it
 
 Publish and serve the site (see the repository's README), then open `/flow?agent=http://localhost:5179`.
-Or open the published demo, <https://james-j-li.github.io/Pawtrace/flow>, and use **Connect to your
+Or open the published demo, <https://jamesli.app/pawtrace/flow>, and use **Connect to your
 agent**. The badge above the flow says `live: localhost:5179`.
 
 The server allows the published demo's origin and any `localhost` origin (CORS). Add your own site's

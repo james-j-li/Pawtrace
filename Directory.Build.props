@@ -7,7 +7,7 @@
     <Authors>Pawtrace contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/james-j-li/pawtrace</RepositoryUrl>
-    <PackageProjectUrl>https://james-j-li.github.io/pawtrace/</PackageProjectUrl>
+    <PackageProjectUrl>https://jamesli.app/pawtrace/</PackageProjectUrl>
     <Version>0.1.0</Version>
   </PropertyGroup>
 

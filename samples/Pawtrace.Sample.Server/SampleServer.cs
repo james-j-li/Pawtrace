@@ -13,7 +13,7 @@ namespace Pawtrace.Sample.Server;
 public static class SampleServer
 {
     /// <summary>The origins allowed by default: the published demo site and any local one.</summary>
-    public static readonly string[] DefaultOrigins = ["https://james-j-li.github.io"];
+    public static readonly string[] DefaultOrigins = ["https://jamesli.app", "https://james-j-li.github.io"];
 
     public static WebApplication Build(string[] args, Action<WebApplicationBuilder>? configure = null)
     {
