@@ -2,10 +2,11 @@
 // pure and testable without a session. From(...) reads the run's tracked values: called inside a
 // reactive scope (a Computed), it follows the run while it streams.
 //
-// BlaizioNw's step status knows Running, Done and Error only: a Stop ends every running step as an
-// Error and a waiting approval as an Error "Cancelled", and a rejected approval ends Done "Rejected".
-// The snapshot tells those apart (FlowStepOutcome), so the flow can show a stopped run as stopped and a
-// rejected tool as not run, rather than as failed or done.
+// BlaizioNw 0.2 ends a stopped step as Cancelled, a rejected approval as Rejected, the tool call it
+// gated as Skipped and a guardrail that said no as Blocked (0.1 knew Running, Done and Error only, with
+// "Cancelled" / "Rejected" outputs). The snapshot folds both into Running / Done / Error plus an outcome
+// (FlowStepOutcome), so the flow can show a stopped run as stopped and a rejected tool as not run,
+// rather than as failed or done.
 using System;
 using System.Collections.Generic;
 using BlaizioNw.Ui;
@@ -55,6 +56,17 @@ public sealed record FlowStep(
     {
         var (status, output, ended) = (step.Status, step.Output, step.EndedAt);
         var outcome = FlowStepOutcome.Ran;
+        switch (status)
+        {
+            case ChatRunStepStatus.Cancelled:
+                return Snapshot(step, ChatRunStepStatus.Error, output, ended, FlowStepOutcome.Stopped);
+            case ChatRunStepStatus.Rejected:
+            case ChatRunStepStatus.Skipped:
+                return Snapshot(step, ChatRunStepStatus.Done, output, ended, FlowStepOutcome.Rejected);
+            case ChatRunStepStatus.Blocked:
+                return Snapshot(step, ChatRunStepStatus.Error, output, ended, FlowStepOutcome.Ran);
+        }
+
         if (step.Kind == ChatRunStepKind.Approval && status == ChatRunStepStatus.Done && output == RejectedOutput)
         {
             outcome = FlowStepOutcome.Rejected;
@@ -66,9 +78,12 @@ public sealed record FlowStep(
             outcome = FlowStepOutcome.Stopped;
         }
 
-        return new(step.Id, step.ParentId, step.Kind, step.Name, step.StartedAt, ended, status,
-            step.Input, output, step.InputTokens, step.OutputTokens, outcome);
+        return Snapshot(step, status, output, ended, outcome);
     }
+
+    static FlowStep Snapshot(ChatRunStep step, ChatRunStepStatus status, string? output, DateTimeOffset? ended, FlowStepOutcome outcome) =>
+        new(step.Id, step.ParentId, step.Kind, step.Name, step.StartedAt, ended, status,
+            step.Input, output, step.InputTokens, step.OutputTokens, outcome);
 
     /// <summary>Cut short or rejected: neither done nor failed.</summary>
     public bool Interrupted => Outcome != FlowStepOutcome.Ran;
@@ -116,6 +131,7 @@ public sealed record FlowRun(
 
         var steps = run.Steps;
         var (end, error) = (run.EndedAt, run.Error);
+        stopped |= run.Stopped;
         if (!stopped && end is { } e && string.IsNullOrEmpty(error))
         {
             foreach (var step in steps)
