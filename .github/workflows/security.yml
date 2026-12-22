@@ -1,0 +1,124 @@
+name: Security
+
+# Looks for security problems on every pull request, on every push to the default branch, and each Monday (a
+# problem can be found in code that did not change). Results are in the repository's Security tab, Code scanning.
+#   code: CodeQL reads the C#, the JavaScript and these workflows.
+#   dependencies: a pull request may not add a package with a known serious vulnerability.
+#   secrets: gitleaks reads the whole history for keys and passwords. False alarms go in .gitleaksignore.
+#   image: Trivy checks the website's container image. Only problems that have a fix are listed: serious and
+#     critical ones in the Alpine packages (container.yml's weekly build installs the fixes), and critical ones in
+#     Caddy itself, which are fixed by a new Caddy release.
+# Dependabot (.github/dependabot.yml) proposes updates. Trivy and gitleaks are downloaded by version and checked
+# against the checksum here, so a tampered release can't run; to update one, change both.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '43 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # the results
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, csharp, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Without a build: CodeQL reads the source, so the NetWasm SDK is not needed.
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: /language:${{ matrix.language }}
+
+  dependencies:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
+        with:
+          fail-on-severity: high
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  gitleaks.tar.gz" | sha256sum -c -
+          tar xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git "$GITHUB_WORKSPACE" --no-banner --redact --verbose
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # the results
+    env:
+      IMAGE: ghcr.io/james-j-li/pawtrace-site:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # A pull request checks the image its Dockerfile makes, around an empty page; otherwise, the published one.
+      - name: Build the image
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p "$RUNNER_TEMP/image/publish"
+          echo ok > "$RUNNER_TEMP/image/publish/index.html"
+          docker build --pull -f "$GITHUB_WORKSPACE/site/Dockerfile" -t "$IMAGE" "$RUNNER_TEMP/image"
+      - name: Trivy
+        env:
+          VERSION: 0.77.0
+          SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v$VERSION/trivy_${VERSION}_Linux-64bit.tar.gz"
+          echo "$SHA256  trivy.tar.gz" | sha256sum -c -
+          tar xzf trivy.tar.gz trivy
+          mkdir -p results
+          scan() { ./trivy image --quiet --scanners vuln --ignore-unfixed "$@" "$IMAGE"; }
+          scan --pkg-types os --severity HIGH,CRITICAL --format sarif --output results/packages.sarif
+          scan --pkg-types library --severity CRITICAL --format sarif --output results/caddy.sarif
+          scan --severity HIGH,CRITICAL --format table
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: ${{ runner.temp }}/results/packages.sarif
+          category: image-packages
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: ${{ runner.temp }}/results/caddy.sarif
+          category: image-caddy
