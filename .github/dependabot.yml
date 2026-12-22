@@ -20,11 +20,14 @@ updates:
     groups:
       nuget:
         patterns: ['*']
-    # Upgraded by hand, the same version in all the repositories.
     ignore:
+      # Upgraded by hand, the same version in all the repositories.
       - dependency-name: 'NwUi*'
       - dependency-name: 'NetWasm.*'
       - dependency-name: 'BlaizioNw.*'
+      # A new major version, such as .NET 11's packages, comes with a decision to move. Security fixes come anyway.
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
 
   # The website's image. Its base, caddy:2-alpine, follows Caddy 2 by itself; this is for Caddy 3.
   - package-ecosystem: docker
