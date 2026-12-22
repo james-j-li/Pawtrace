@@ -7,7 +7,7 @@ compiled to WebAssembly with [NetWasm](https://github.com/matengo/NetWasm.UI). I
 > **Status: early preview.** The agent flow view (`PtAgentFlow`, live state and replay), the run
 > inspector (`PtRunInspector`), the debugger that holds both (`PtAgentDebugger`) and views in chat
 > (charts, tables, figures, timelines) and the AI usage page (`PtAiUsage`) work, with a demo site. `Pawtrace.AgUi` connects them to a real agent over AG-UI, and a server sample on Microsoft
-> Agent Framework shows it end to end. Nothing is on NuGet yet. It builds on the BlaizioNw 0.1.0
+> Agent Framework shows it end to end. Nothing is on NuGet yet. It builds on the BlaizioNw 0.2.0
 > packages. APIs will change.
 
 ## What it will contain
