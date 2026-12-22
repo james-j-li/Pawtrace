@@ -25,6 +25,9 @@ updates:
       - dependency-name: 'NwUi*'
       - dependency-name: 'NetWasm.*'
       - dependency-name: 'BlaizioNw.*'
+      # The published packages depend on it, so it stays on .NET 10's version while they target that.
+      - dependency-name: System.Text.Json
+        update-types: [version-update:semver-major]
 
   # The website's image. Its base, caddy:2-alpine, follows Caddy 2 by itself; this is for Caddy 3.
   - package-ecosystem: docker
