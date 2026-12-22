@@ -10,6 +10,9 @@ name: Container
 on:
   push:
     branches: [main]
+  # Weekly too: a new build has the newest Caddy and Alpine security fixes (security.yml checks the image after it).
+  schedule:
+    - cron: '13 3 * * 1'
   workflow_dispatch:
     inputs:
       digest:
@@ -32,13 +35,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - if: ${{ !inputs.digest }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: true # external/blaizio-netwasm: kept in step with the packages
 
       # NetWasm needs SDK 10.0.303 or newer, pinned in global.json with the NetWasm.Sdk version.
       - if: ${{ !inputs.digest }}
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
@@ -51,6 +55,7 @@ jobs:
 
       # Routes, links and assets are all relative to the page's <base href>.
       - name: Set the base path
+        if: ${{ !inputs.digest }}
         run: |
           find publish -maxdepth 1 -name '*.html' -exec sed -i "s|<base href=\"/\" />|<base href=\"$BASE\" />|" {} +
           grep -q "<base href=\"$BASE\" />" publish/index.html
@@ -100,6 +105,9 @@ jobs:
             [ -n "$(git log -1 --format=%h -S "$ROLL_BACK_TO" -- james1.yaml)" ]
             DIGEST=$ROLL_BACK_TO
             message="Roll back to $DIGEST"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ] && git log -1 --format=%s 2>/dev/null | grep -q '^Roll back'; then
+            echo "The site was rolled back, so the weekly build leaves it alone. The next push deploys again."
+            exit 0
           fi
           printf '# Written by .github/workflows/container.yml; followed by Argo CD.\ndigest: "%s"\n' "$DIGEST" > james1.yaml
           git add james1.yaml
