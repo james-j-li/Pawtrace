@@ -2,7 +2,7 @@ name: Container
 
 # Publishes site/ (the landing page and the demos)
 # as a container image (ghcr.io/james-j-li/pawtrace-site) for Simba's own server, next to the GitHub Pages copy
-# (pages.yml). There the site has a host name of its own, so it is published for the path /.
+# (pages.yml). There the site is at https://jamesli.app/pawtrace/, so it is published for that path.
 # The image's digest is then written to james1.yaml on the `deploy` branch, which Argo CD on the server follows:
 # it runs the new image a few minutes later. Run by hand with a digest, it only
 # writes that digest there: this is how the server control app rolls the site back.
@@ -25,6 +25,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/james-j-li/pawtrace-site
+  BASE: /pawtrace/ # where the site is on the server
 
 jobs:
   publish:
@@ -47,6 +48,12 @@ jobs:
       # The server answers a deep link (/flow) with 404.html, the app's page, and the router renders it.
       - if: ${{ !inputs.digest }}
         run: cp publish/index.html publish/404.html
+
+      # Routes, links and assets are all relative to the page's <base href>.
+      - name: Set the base path
+        run: |
+          find publish -maxdepth 1 -name '*.html' -exec sed -i "s|<base href=\"/\" />|<base href=\"$BASE\" />|" {} +
+          grep -q "<base href=\"$BASE\" />" publish/index.html
 
       # The web server sends these copies instead of compressing the Wasm on every visit.
       - name: Compress
