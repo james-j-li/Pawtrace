@@ -9,7 +9,7 @@ export function query(name) {
   return new URLSearchParams(location.search).get(name) ?? '';
 }
 
-// This page's origin ("https://james-j-li.github.io"), for the CORS hint of the live demo.
+// This page's origin ("https://jamesli.app"), for the CORS hint of the live demo.
 export function origin() {
   return location.origin;
 }
