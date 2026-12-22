@@ -4,12 +4,17 @@ name: Container
 # as a container image (ghcr.io/james-j-li/pawtrace-site) for Simba's own server, next to the GitHub Pages copy
 # (pages.yml). There the site has a host name of its own, so it is published for the path /.
 # The image's digest is then written to james1.yaml on the `deploy` branch, which Argo CD on the server follows:
-# it runs the new image a few minutes later. Reverting a commit on that branch rolls the site back.
+# it runs the new image a few minutes later. Run by hand with a digest, it only
+# writes that digest there: this is how the server control app rolls the site back.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      digest:
+        description: Roll back to this image (sha256:...), one that was deployed before. Empty builds the newest code.
+        required: false
 
 permissions:
   contents: write # the deploy branch
@@ -25,22 +30,27 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - if: ${{ !inputs.digest }}
+        uses: actions/checkout@v7
         with:
           submodules: true # external/blaizio-netwasm: kept in step with the packages
 
       # NetWasm needs SDK 10.0.303 or newer, pinned in global.json with the NetWasm.Sdk version.
-      - uses: actions/setup-dotnet@v6
+      - if: ${{ !inputs.digest }}
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
       # The stylesheets are committed (styles/, `pnpm build`), so no Node step here.
-      - run: dotnet publish site -c Release -o publish
+      - if: ${{ !inputs.digest }}
+        run: dotnet publish site -c Release -o publish
       # The server answers a deep link (/flow) with 404.html, the app's page, and the router renders it.
-      - run: cp publish/index.html publish/404.html
+      - if: ${{ !inputs.digest }}
+        run: cp publish/index.html publish/404.html
 
       # The web server sends these copies instead of compressing the Wasm on every visit.
       - name: Compress
+        if: ${{ !inputs.digest }}
         run: |
           command -v brotli || sudo apt-get install -y -q brotli
           find publish -type f -size +1k \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.mjs' \
@@ -48,6 +58,7 @@ jobs:
             xargs -0 -P4 -n20 sh -c 'brotli -k -q 9 "$@" && gzip -k -9 "$@"' _
 
       - name: Push the image
+        if: ${{ !inputs.digest }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -63,18 +74,27 @@ jobs:
       - name: Point the server at it
         env:
           GH_TOKEN: ${{ github.token }}
+          ROLL_BACK_TO: ${{ inputs.digest }}
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           url="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
           if git ls-remote --exit-code --heads "$url" deploy; then
-            git clone -q --depth 1 --branch deploy "$url" "$RUNNER_TEMP/deploy"
+            git clone -q --single-branch --branch deploy "$url" "$RUNNER_TEMP/deploy"
           else
             git init -q -b deploy "$RUNNER_TEMP/deploy"
             git -C "$RUNNER_TEMP/deploy" remote add origin "$url"
           fi
           cd "$RUNNER_TEMP/deploy"
+          message="Deploy $GITHUB_SHA"
+          if [ -n "$ROLL_BACK_TO" ]; then
+            echo "$ROLL_BACK_TO" | grep -Eqx 'sha256:[0-9a-f]{64}'
+            # Only an image that ran here before.
+            [ -n "$(git log -1 --format=%h -S "$ROLL_BACK_TO" -- james1.yaml)" ]
+            DIGEST=$ROLL_BACK_TO
+            message="Roll back to $DIGEST"
+          fi
           printf '# Written by .github/workflows/container.yml; followed by Argo CD.\ndigest: "%s"\n' "$DIGEST" > james1.yaml
           git add james1.yaml
-          git diff --cached --quiet || git commit -q -m "Deploy $GITHUB_SHA"
+          git diff --cached --quiet || git commit -q -m "$message"
           git push -q origin deploy
